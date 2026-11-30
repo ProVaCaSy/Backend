@@ -10,8 +10,10 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import de.hs_esslingen.provacasy_backend.dto.AbsenceCreateRequest;
+import de.hs_esslingen.provacasy_backend.dto.AbsenceUpdateRequest;
 import de.hs_esslingen.provacasy_backend.exception.AbsenceOverlapException;
 import de.hs_esslingen.provacasy_backend.exception.InvalidRequestException;
+import de.hs_esslingen.provacasy_backend.exception.ResourceNotFoundException;
 import de.hs_esslingen.provacasy_backend.user.User;
 import de.hs_esslingen.provacasy_backend.user.UserService;
 
@@ -82,14 +84,7 @@ public class AbsenceService {
         boolean isOwnAbsence =
                 currentUserId.equals(affectedUserId);
 
-        boolean canCreateForOthers = authentication.getAuthorities()
-                .stream()
-                .anyMatch(authority ->
-                        authority.getAuthority().equals("ROLE_SECRETARIAT")
-                        || authority.getAuthority().equals("ROLE_DEAN"));
-
-        // Professors may only create their own absences
-        if (!isOwnAbsence && !canCreateForOthers) {
+        if (!isOwnAbsence && !hasManagementRole(authentication)) {
 
             throw new AccessDeniedException(
                     "You may only create absences for yourself."
@@ -101,7 +96,6 @@ public class AbsenceService {
                 authentication.getToken()
         );
 
-        // Determine the affected user
         User affectedUser = isOwnAbsence
                 ? currentUser
                 : userService.findById(affectedUserId);
@@ -122,7 +116,6 @@ public class AbsenceService {
                 ? AbsenceStatus.OPEN
                 : AbsenceStatus.APPROVED;
 
-        // Create entity
         Absence absence = new Absence(
                 affectedUser,
                 currentUser,
@@ -132,11 +125,122 @@ public class AbsenceService {
                 status
         );
 
-        // Persist entity and check database constraints
         Absence savedAbsence =
                 absenceRepository.saveAndFlush(absence);
 
         return absenceMapper.toDto(savedAbsence);
+    }
+
+    // PUT: Update an existing absence
+    @Transactional
+    public de.hs_esslingen.provacasy_backend.dto.Absence updateAbsence(
+            Long id,
+            AbsenceUpdateRequest request,
+            JwtAuthenticationToken authentication) {
+
+        validateDateRange(
+                request.getStartDate(),
+                request.getEndDate()
+        );
+
+        // Load the existing absence
+        Absence absence = findAbsenceById(id);
+
+        // Check ownership, role and status
+        validateModificationPermission(
+                absence, authentication);
+
+        // Check overlap, excluding the absence being updated
+        if (absenceRepository.existsOverlapExcluding(
+                absence.getUser(),
+                request.getStartDate(),
+                request.getEndDate(),
+                id)) {
+
+            throw new AbsenceOverlapException(
+                    "The absence overlaps with an existing absence."
+            );
+        }
+
+        User currentUser = userService.syncCurrentUser(
+                authentication.getToken()
+        );
+
+        // Update editable fields only
+        absence.setStartDate(request.getStartDate());
+        absence.setEndDate(request.getEndDate());
+        absence.setTitle(request.getTitle());
+
+        // Record who modified the absence and when
+        absence.markUpdated(currentUser);
+
+        // Hibernate automatically increments the version
+        Absence updatedAbsence =
+                absenceRepository.saveAndFlush(absence);
+
+        return absenceMapper.toDto(updatedAbsence);
+    }
+
+    // Load absence or return HTTP 404 through exception handler
+    private Absence findAbsenceById(Long id) {
+
+        return absenceRepository.findById(id)
+                .orElseThrow(() -> new ResourceNotFoundException(
+                        "Absence with ID " + id + " was not found."
+                ));
+    }
+
+    // Shared permission check for modifying absences
+    private void validateModificationPermission(
+            Absence absence,
+            JwtAuthenticationToken authentication) {
+
+        UUID currentUserId = UUID.fromString(
+                authentication.getToken().getSubject()
+        );
+
+        boolean isOwnAbsence =
+                currentUserId.equals(absence.getUser().getId());
+
+        // Own absences can only be modified while OPEN
+        if (isOwnAbsence) {
+
+            if (absence.getStatus() != AbsenceStatus.OPEN) {
+
+                throw new AccessDeniedException(
+                        "Only open absences may be modified."
+                );
+            }
+
+            return;
+        }
+
+        // Only management roles may modify other users' absences
+        if (!hasManagementRole(authentication)) {
+
+            throw new AccessDeniedException(
+                    "You may only modify your own absences."
+            );
+        }
+
+        // Rejected absences must not be modified
+        if (absence.getStatus() == AbsenceStatus.REJECTED) {
+
+            throw new AccessDeniedException(
+                    "Rejected absences cannot be modified."
+            );
+        }
+    }
+
+    // Check whether the user has a management role
+    private boolean hasManagementRole(
+            JwtAuthenticationToken authentication) {
+
+        return authentication.getAuthorities()
+                .stream()
+                .anyMatch(authority ->
+                        authority.getAuthority().equals("ROLE_SECRETARIAT")
+                        || authority.getAuthority().equals("ROLE_DEAN"));
     }
 
     // Shared date validation

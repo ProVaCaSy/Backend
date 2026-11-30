@@ -66,11 +66,19 @@ public class AbsenceController implements AbsencesApi {
 
     // PUT: Update absence
     @Override
+    @PreAuthorize("hasAnyRole('PROFESSOR', 'SECRETARIAT', 'DEAN')")
     public ResponseEntity<Absence> updateAbsence(
             Long id,
             AbsenceUpdateRequest request) {
 
-        throw notImplemented();
+        JwtAuthenticationToken authentication =
+                getCurrentAuthentication();
+
+        Absence updatedAbsence =
+                absenceService.updateAbsence(
+                        id, request, authentication);
+
+        return ResponseEntity.ok(updatedAbsence);
     }
 
     // DELETE: Delete absence

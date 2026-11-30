@@ -83,9 +83,15 @@ public class AbsenceController implements AbsencesApi {
 
     // DELETE: Delete absence
     @Override
+    @PreAuthorize("hasAnyRole('PROFESSOR', 'SECRETARIAT', 'DEAN')")
     public ResponseEntity<Void> deleteAbsence(Long id) {
 
-        throw notImplemented();
+        JwtAuthenticationToken authentication =
+                getCurrentAuthentication();
+
+        absenceService.deleteAbsence(id, authentication);
+
+        return ResponseEntity.noContent().build();
     }
 
     // POST: Approve absence

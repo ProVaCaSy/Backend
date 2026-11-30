@@ -181,6 +181,41 @@ public class AbsenceService {
         return absenceMapper.toDto(updatedAbsence);
     }
 
+    // DELETE: Delete an existing absence
+    @Transactional
+    public void deleteAbsence(
+            Long id,
+            JwtAuthenticationToken authentication) {
+
+        Absence absence = findAbsenceById(id);
+
+        UUID currentUserId = UUID.fromString(
+                authentication.getToken().getSubject()
+        );
+
+        // Only the owner may cancel the absence
+        if (!currentUserId.equals(absence.getUser().getId())) {
+
+            throw new AccessDeniedException(
+                    "You may only delete your own absences."
+            );
+        }
+
+        // Only open absences may be cancelled
+        if (absence.getStatus() != AbsenceStatus.OPEN) {
+
+            throw new AccessDeniedException(
+                    "Only open absences may be deleted."
+            );
+        }
+
+        // Delete the entity from PostgreSQL
+        absenceRepository.delete(absence);
+
+        // Execute the deletion and check for concurrency conflicts
+        absenceRepository.flush();
+    }
+    
     // Load absence or return HTTP 404 through exception handler
     private Absence findAbsenceById(Long id) {
 

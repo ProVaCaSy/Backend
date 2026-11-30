@@ -1,0 +1,179 @@
+package de.hs_esslingen.provacasy_backend.absence;
+
+import java.time.LocalDate;
+import java.util.List;
+import java.util.Optional;
+import java.util.UUID;
+
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
+import org.junit.jupiter.params.provider.EnumSource;
+
+import org.springframework.security.access.AccessDeniedException;
+import org.springframework.security.core.authority.SimpleGrantedAuthority;
+import org.springframework.security.oauth2.jwt.Jwt;
+import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationToken;
+
+import de.hs_esslingen.provacasy_backend.exception.ResourceNotFoundException;
+import de.hs_esslingen.provacasy_backend.user.User;
+import de.hs_esslingen.provacasy_backend.user.UserService;
+
+import static org.junit.jupiter.api.Assertions.*;
+import static org.mockito.Mockito.*;
+
+class AbsenceDeleteServiceTest {
+
+    private final AbsenceRepository repository =
+            mock(AbsenceRepository.class);
+
+    private final AbsenceMapper mapper =
+            mock(AbsenceMapper.class);
+
+    private final UserService userService =
+            mock(UserService.class);
+
+    private final AbsenceService service =
+            new AbsenceService(repository, mapper, userService);
+
+    private static final Long ABSENCE_ID = 42L;
+
+    private final UUID currentUserId = UUID.randomUUID();
+    private final UUID otherUserId = UUID.randomUUID();
+
+    private final User currentUser = new User(
+            currentUserId,
+            "Max",
+            "Mustermann",
+            "max@example.com"
+    );
+
+    private final User otherUser = new User(
+            otherUserId,
+            "Anna",
+            "Musterfrau",
+            "anna@example.com"
+    );
+
+    @ParameterizedTest
+    @ValueSource(strings = {
+        "PROFESSOR", "SECRETARIAT", "DEAN"
+    })
+    void shouldDeleteOwnOpenAbsence(String role) {
+
+        Absence absence = existingAbsence(
+                currentUser, AbsenceStatus.OPEN);
+
+        when(repository.findById(ABSENCE_ID))
+                .thenReturn(Optional.of(absence));
+
+        service.deleteAbsence(
+                ABSENCE_ID, authentication(role));
+
+        verify(repository).delete(absence);
+        verify(repository).flush();
+
+        verifyNoInteractions(mapper, userService);
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {
+        "PROFESSOR", "SECRETARIAT", "DEAN"
+    })
+    void shouldRejectDeletingOtherUsersAbsence(String role) {
+
+        Absence absence = existingAbsence(
+                otherUser, AbsenceStatus.OPEN);
+
+        when(repository.findById(ABSENCE_ID))
+                .thenReturn(Optional.of(absence));
+
+        assertThrows(
+                AccessDeniedException.class,
+                () -> service.deleteAbsence(
+                        ABSENCE_ID, authentication(role))
+        );
+
+        verify(repository, never())
+                .delete(any(Absence.class));
+
+        verify(repository, never()).flush();
+    }
+
+    @ParameterizedTest
+    @EnumSource(
+            value = AbsenceStatus.class,
+            names = {"APPROVED", "REJECTED"}
+    )
+    void shouldRejectDeletingNonOpenAbsence(
+            AbsenceStatus status) {
+
+        Absence absence = existingAbsence(
+                currentUser, status);
+
+        when(repository.findById(ABSENCE_ID))
+                .thenReturn(Optional.of(absence));
+
+        assertThrows(
+                AccessDeniedException.class,
+                () -> service.deleteAbsence(
+                        ABSENCE_ID,
+                        authentication("PROFESSOR"))
+        );
+
+        verify(repository, never())
+                .delete(any(Absence.class));
+
+        verify(repository, never()).flush();
+    }
+
+    @Test
+    void shouldRejectDeletingUnknownAbsence() {
+
+        when(repository.findById(ABSENCE_ID))
+                .thenReturn(Optional.empty());
+
+        assertThrows(
+                ResourceNotFoundException.class,
+                () -> service.deleteAbsence(
+                        ABSENCE_ID,
+                        authentication("PROFESSOR"))
+        );
+
+        verify(repository, never())
+                .delete(any(Absence.class));
+
+        verify(repository, never()).flush();
+
+        verifyNoInteractions(mapper, userService);
+    }
+
+    private Absence existingAbsence(
+            User owner, AbsenceStatus status) {
+
+        return new Absence(
+                owner,
+                owner,
+                LocalDate.of(2026, 12, 1),
+                LocalDate.of(2026, 12, 4),
+                "Vacation",
+                status
+        );
+    }
+
+    private JwtAuthenticationToken authentication(String role) {
+
+        Jwt jwt = Jwt.withTokenValue("test-token")
+                .header("alg", "none")
+                .subject(currentUserId.toString())
+                .claim("given_name", "Max")
+                .claim("family_name", "Mustermann")
+                .claim("email", "max@example.com")
+                .build();
+
+        return new JwtAuthenticationToken(
+                jwt,
+                List.of(new SimpleGrantedAuthority("ROLE_" + role))
+        );
+    }
+}

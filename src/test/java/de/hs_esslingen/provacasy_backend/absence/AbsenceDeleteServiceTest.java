@@ -88,10 +88,12 @@ class AbsenceDeleteServiceTest {
         when(repository.findById(ABSENCE_ID))
                 .thenReturn(Optional.of(absence));
 
+        var auth = authentication(role);
+
         assertThrows(
                 AccessDeniedException.class,
                 () -> service.deleteAbsence(
-                        ABSENCE_ID, authentication(role))
+                        ABSENCE_ID, auth)
         );
 
         verify(repository, never())
@@ -114,11 +116,13 @@ class AbsenceDeleteServiceTest {
         when(repository.findById(ABSENCE_ID))
                 .thenReturn(Optional.of(absence));
 
+        var auth = authentication("PROFESSOR");
+
         assertThrows(
                 AccessDeniedException.class,
                 () -> service.deleteAbsence(
                         ABSENCE_ID,
-                        authentication("PROFESSOR"))
+                        auth)
         );
 
         verify(repository, never())
@@ -133,11 +137,13 @@ class AbsenceDeleteServiceTest {
         when(repository.findById(ABSENCE_ID))
                 .thenReturn(Optional.empty());
 
+        var auth = authentication("PROFESSOR");
+
         assertThrows(
                 ResourceNotFoundException.class,
                 () -> service.deleteAbsence(
                         ABSENCE_ID,
-                        authentication("PROFESSOR"))
+                        auth)
         );
 
         verify(repository, never())

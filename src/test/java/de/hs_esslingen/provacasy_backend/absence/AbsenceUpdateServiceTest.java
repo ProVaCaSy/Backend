@@ -166,12 +166,15 @@ class AbsenceUpdateServiceTest {
         when(repository.findById(ABSENCE_ID))
                 .thenReturn(Optional.of(absence));
 
+        var auth = authentication("PROFESSOR");
+        var request = updateRequest();
+
         assertThrows(
                 AccessDeniedException.class,
                 () -> service.updateAbsence(
                         ABSENCE_ID,
-                        updateRequest(),
-                        authentication("PROFESSOR"))
+                        request,
+                        auth)
         );
 
         verify(repository, never())
@@ -192,12 +195,15 @@ class AbsenceUpdateServiceTest {
         when(repository.findById(ABSENCE_ID))
                 .thenReturn(Optional.of(absence));
 
+        var auth = authentication(role);
+        var request = updateRequest();
+
         assertThrows(
                 AccessDeniedException.class,
                 () -> service.updateAbsence(
                         ABSENCE_ID,
-                        updateRequest(),
-                        authentication(role))
+                        request,
+                        auth)
         );
 
         verify(repository, never())
@@ -215,12 +221,15 @@ class AbsenceUpdateServiceTest {
         when(repository.findById(ABSENCE_ID))
                 .thenReturn(Optional.of(absence));
 
+        var auth = authentication("PROFESSOR");
+        var request = updateRequest();
+
         assertThrows(
                 AccessDeniedException.class,
                 () -> service.updateAbsence(
                         ABSENCE_ID,
-                        updateRequest(),
-                        authentication("PROFESSOR"))
+                        request,
+                        auth)
         );
 
         verify(repository, never())
@@ -240,12 +249,15 @@ class AbsenceUpdateServiceTest {
         when(repository.findById(ABSENCE_ID))
                 .thenReturn(Optional.of(absence));
 
+        var auth = authentication(role);
+        var request = updateRequest();
+
         assertThrows(
                 AccessDeniedException.class,
                 () -> service.updateAbsence(
                         ABSENCE_ID,
-                        updateRequest(),
-                        authentication(role))
+                        request,
+                        auth)
         );
 
         verify(repository, never())
@@ -268,12 +280,15 @@ class AbsenceUpdateServiceTest {
                 ABSENCE_ID))
                 .thenReturn(true);
 
+        var auth = authentication("PROFESSOR");
+        var request = updateRequest();
+
         assertThrows(
                 AbsenceOverlapException.class,
                 () -> service.updateAbsence(
                         ABSENCE_ID,
-                        updateRequest(),
-                        authentication("PROFESSOR"))
+                        request,
+                        auth)
         );
 
         assertEquals(endDate, absence.getEndDate());
@@ -291,12 +306,14 @@ class AbsenceUpdateServiceTest {
         var request = updateRequest();
         request.setEndDate(startDate.minusDays(1));
 
+        var auth = authentication("PROFESSOR");
+
         assertThrows(
                 InvalidRequestException.class,
                 () -> service.updateAbsence(
                         ABSENCE_ID,
                         request,
-                        authentication("PROFESSOR"))
+                        auth)
         );
 
         verifyNoInteractions(repository, mapper, userService);
@@ -308,12 +325,15 @@ class AbsenceUpdateServiceTest {
         when(repository.findById(ABSENCE_ID))
                 .thenReturn(Optional.empty());
 
+        var auth = authentication("PROFESSOR");
+        var request = updateRequest();
+
         assertThrows(
                 ResourceNotFoundException.class,
                 () -> service.updateAbsence(
                         ABSENCE_ID,
-                        updateRequest(),
-                        authentication("PROFESSOR"))
+                        request,
+                        auth)
         );
 
         verify(repository, never())

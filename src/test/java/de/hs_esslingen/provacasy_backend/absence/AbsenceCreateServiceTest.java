@@ -142,10 +142,12 @@ class AbsenceCreateServiceTest {
 
         var request = createRequest(otherUserId);
 
+        var auth = authentication("PROFESSOR");
+
         assertThrows(
                 AccessDeniedException.class,
                 () -> service.createAbsence(
-                        request, authentication("PROFESSOR"))
+                        request, auth)
         );
 
         verifyNoInteractions(repository, mapper, userService);
@@ -181,10 +183,12 @@ class AbsenceCreateServiceTest {
         request.setStartDate(endDate);
         request.setEndDate(startDate);
 
+        var auth = authentication("PROFESSOR");
+
         assertThrows(
                 InvalidRequestException.class,
                 () -> service.createAbsence(
-                        request, authentication("PROFESSOR"))
+                        request, auth)
         );
 
         verifyNoInteractions(repository, mapper, userService);

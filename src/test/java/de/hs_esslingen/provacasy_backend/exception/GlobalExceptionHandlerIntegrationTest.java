@@ -110,6 +110,8 @@ class GlobalExceptionHandlerIntegrationTest {
         @PostMapping("/api/test-errors")
         public void validateRequest(
                 @Valid @RequestBody TestRequest request) {
+            // Absichtlich leer: Spring prüft @Valid schon vor dem Aufruf. Bei ungültigem
+            // Inhalt wirft es eine MethodArgumentNotValidException, die der Handler testet.
         }
     }
 

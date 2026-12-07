@@ -2,6 +2,7 @@ package de.hs_esslingen.provacasy_backend.absence;
 
 import java.time.LocalDate;
 import java.util.List;
+import java.util.UUID;
 
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
@@ -41,6 +42,15 @@ public interface AbsenceRepository extends JpaRepository<Absence, Long> {
             order by a.startDate
             """)
     List<Absence> findInPeriod(@Param("from") LocalDate from, @Param("to") LocalDate to);
+
+    /** Personal statistics: only load the authenticated user's absences. */
+    @Query("""
+            select a from Absence a join fetch a.user
+            where a.user.id = :userId and a.startDate <= :to and a.endDate >= :from
+            order by a.startDate
+            """)
+    List<Absence> findInPeriodForUser(@Param("userId") UUID userId,
+                                     @Param("from") LocalDate from, @Param("to") LocalDate to);
 
     /** Wie findInPeriod, aber nur mit einem bestimmten Status (Parameter status in GET /api/absences). */
     @Query("""

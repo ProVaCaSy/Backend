@@ -24,6 +24,9 @@ public interface PublicHolidayMapper {
     @Mapping(target = "date", source = "holidayDate")
     de.hs_esslingen.provacasy_backend.dto.PublicHoliday toDto(PublicHoliday holiday);
 
+    // The immutable cache snapshot has the same field names as the generated DTO.
+    de.hs_esslingen.provacasy_backend.dto.PublicHoliday toCachedDto(PublicHolidayService.Holiday holiday);
+
     // Für GET /api/public-holidays?year=..., das immer eine Liste liefert.
     List<de.hs_esslingen.provacasy_backend.dto.PublicHoliday> toDtoList(List<PublicHoliday> holidays);
 }

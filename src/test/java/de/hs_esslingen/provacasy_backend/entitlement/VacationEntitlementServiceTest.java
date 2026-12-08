@@ -37,10 +37,11 @@ class VacationEntitlementServiceTest {
     void changesOnlyCurrentYearAndRejectsInvalidDays() {
         int year = Year.now(ZoneId.of("Europe/Berlin")).getValue();
         var request = new VacationEntitlementRequest();
+        var userId = user.getId();
         request.setDays(28);
-        assertThrows(InvalidRequestException.class, () -> service.setEntitlement(user.getId(), year - 1, request));
+        assertThrows(InvalidRequestException.class, () -> service.setEntitlement(userId, year - 1, request));
         request.setDays(-1);
-        assertThrows(InvalidRequestException.class, () -> service.setEntitlement(user.getId(), year, request));
+        assertThrows(InvalidRequestException.class, () -> service.setEntitlement(userId, year, request));
         verifyNoInteractions(repository, users);
         request.setDays(28);
         user.setFacultyMember(true);

@@ -103,8 +103,10 @@ class StatisticsServiceTest {
 
     @Test
     void rejectsUnknownRoleAndInvalidYear() {
-        assertThrows(AccessDeniedException.class, () -> service.getStatistics(null, auth("STUDENT")));
-        assertThrows(InvalidRequestException.class, () -> service.getStatistics(10000, auth("DEAN")));
+        var student = auth("STUDENT");
+        var dean = auth("DEAN");
+        assertThrows(AccessDeniedException.class, () -> service.getStatistics(null, student));
+        assertThrows(InvalidRequestException.class, () -> service.getStatistics(10000, dean));
         verifyNoInteractions(absences, users, entitlement);
     }
 }

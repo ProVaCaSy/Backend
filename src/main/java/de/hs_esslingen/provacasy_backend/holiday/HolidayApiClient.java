@@ -33,6 +33,34 @@ public class HolidayApiClient {
     }
 
     public List<PublicHoliday> fetchHolidays(int year) {
+        Map<String, Map<String, String>> response = requestHolidays(year);
+
+        Map<LocalDate, String> dates = new TreeMap<>();
+        int legalEntries = 0;
+        for (var entry : response.entrySet()) {
+            String name = entry.getKey();
+            if (!isIgnored(name, year)) {
+                LocalDate date = parseDate(name, entry.getValue(), year);
+                if (!isAddedByApplication(date, year)) {
+                    legalEntries++;
+                    dates.merge(date, name, (first, second) -> first + " / " + second);
+                }
+            }
+        }
+
+        // Reject obviously incomplete responses instead of caching incorrect totals.
+        // Two statutory holidays may coincide (e.g. May 1 and Ascension in 2008).
+        int expectedEntries = year == 2017 ? 13 : 12;
+        if (legalEntries != expectedEntries || !hasFixedHolidays(dates, year)) {
+            throw unavailable(null);
+        }
+        dates.put(LocalDate.of(year, 12, 24), "Heiligabend");
+        dates.put(LocalDate.of(year, 12, 31), "Silvester");
+        return dates.entrySet().stream()
+                .map(entry -> new PublicHoliday(entry.getKey(), entry.getValue())).toList();
+    }
+
+    private Map<String, Map<String, String>> requestHolidays(int year) {
         URI uri = UriComponentsBuilder.fromUriString(apiUrl)
                 .queryParam("jahr", year)
                 .queryParam("nur_land", "BW")
@@ -47,51 +75,39 @@ public class HolidayApiClient {
         if (response == null || response.isEmpty()) {
             throw unavailable(null);
         }
+        return response;
+    }
 
-        Map<LocalDate, String> dates = new TreeMap<>();
-        int legalEntries = 0;
-        for (var entry : response.entrySet()) {
-            String name = entry.getKey();
-            String normalized = name.toLowerCase(Locale.ROOT);
-            // The provider also lists some religious/school holidays in BW.
-            // Reformation Day was exceptionally a nationwide holiday in 2017.
-            if (normalized.contains("gründonnerstag")
-                    || normalized.contains("buß") || normalized.contains("buss")
-                    || normalized.contains("ostersonntag") || normalized.contains("pfingstsonntag")
-                    || (normalized.contains("reformation") && year != 2017)) {
-                continue;
-            }
-            String rawDate = entry.getValue() == null ? null : entry.getValue().get("datum");
-            if (rawDate == null || name.isBlank() || name.length() > 255) {
-                throw unavailable(null);
-            }
-            LocalDate date;
-            try {
-                date = LocalDate.parse(rawDate);
-            } catch (DateTimeParseException ex) {
-                throw unavailable(ex);
-            }
-            if (date.getYear() != year) {
-                throw unavailable(null);
-            }
-            // These are added by our application, not statutory public holidays.
-            if (date.equals(LocalDate.of(year, 12, 24)) || date.equals(LocalDate.of(year, 12, 31))) {
-                continue;
-            }
-            legalEntries++;
-            dates.merge(date, name, (first, second) -> first + " / " + second);
-        }
+    // The provider also lists some religious/school holidays in BW.
+    // Reformation Day was exceptionally a nationwide holiday in 2017.
+    private boolean isIgnored(String name, int year) {
+        String normalized = name.toLowerCase(Locale.ROOT);
+        return normalized.contains("gründonnerstag")
+                || normalized.contains("buß") || normalized.contains("buss")
+                || normalized.contains("ostersonntag") || normalized.contains("pfingstsonntag")
+                || (normalized.contains("reformation") && year != 2017);
+    }
 
-        // Reject obviously incomplete responses instead of caching incorrect totals.
-        // Two statutory holidays may coincide (e.g. May 1 and Ascension in 2008).
-        int expectedEntries = year == 2017 ? 13 : 12;
-        if (legalEntries != expectedEntries || !hasFixedHolidays(dates, year)) {
+    private LocalDate parseDate(String name, Map<String, String> details, int year) {
+        String rawDate = details == null ? null : details.get("datum");
+        if (rawDate == null || name.isBlank() || name.length() > 255) {
             throw unavailable(null);
         }
-        dates.put(LocalDate.of(year, 12, 24), "Heiligabend");
-        dates.put(LocalDate.of(year, 12, 31), "Silvester");
-        return dates.entrySet().stream()
-                .map(entry -> new PublicHoliday(entry.getKey(), entry.getValue())).toList();
+        LocalDate date;
+        try {
+            date = LocalDate.parse(rawDate);
+        } catch (DateTimeParseException ex) {
+            throw unavailable(ex);
+        }
+        if (date.getYear() != year) {
+            throw unavailable(null);
+        }
+        return date;
+    }
+
+    // These are added by our application, not statutory public holidays.
+    private boolean isAddedByApplication(LocalDate date, int year) {
+        return date.equals(LocalDate.of(year, 12, 24)) || date.equals(LocalDate.of(year, 12, 31));
     }
 
     private boolean hasFixedHolidays(Map<LocalDate, String> dates, int year) {

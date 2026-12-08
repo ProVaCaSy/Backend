@@ -38,8 +38,9 @@ class WorkingDayCalculatorTest {
 
     @Test
     void shouldRejectReverseRange() {
-        assertThrows(InvalidRequestException.class, () -> calculator.countWorkingDays(
-                LocalDate.of(2026, 12, 8), LocalDate.of(2026, 12, 7)));
+        LocalDate start = LocalDate.of(2026, 12, 8);
+        LocalDate end = LocalDate.of(2026, 12, 7);
+        assertThrows(InvalidRequestException.class, () -> calculator.countWorkingDays(start, end));
         verifyNoInteractions(service);
     }
 }

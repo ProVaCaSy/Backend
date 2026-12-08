@@ -7,6 +7,7 @@ import org.mockito.ArgumentCaptor;
 import org.springframework.security.oauth2.jwt.Jwt;
 
 import java.time.Instant;
+import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -120,6 +121,29 @@ class UserServiceTest {
                 "Missing Keycloak claim: email",
                 exception.getMessage()
         );
+
+        verifyNoInteractions(userRepository);
+    }
+
+    // ---------------------------------------------------------------------------------------
+    // Personensuche (GET /api/users?search=)
+    // ---------------------------------------------------------------------------------------
+
+    @Test
+    void searchShouldTrimTermAndAskRepository() {
+        User jost = new User(UUID.randomUUID(), "Klaus", "Jost", "jost@example.com");
+        when(userRepository.searchFacultyMembers("Jost")).thenReturn(List.of(jost));
+
+        List<User> result = userService.searchFacultyMembers("  Jost ");
+
+        assertEquals(List.of(jost), result);
+        verify(userRepository).searchFacultyMembers("Jost");
+    }
+
+    @Test
+    void searchShouldRejectBlankTerm() {
+        assertThrows(de.hs_esslingen.provacasy_backend.exception.InvalidRequestException.class,
+                () -> userService.searchFacultyMembers("   "));
 
         verifyNoInteractions(userRepository);
     }

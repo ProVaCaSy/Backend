@@ -6,6 +6,7 @@ import java.util.List;
 import org.openapitools.jackson.nullable.JsonNullable;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationToken;
@@ -22,9 +23,11 @@ import de.hs_esslingen.provacasy_backend.dto.User;
 public class UserController implements UsersApi {
 
     private final UserService userService;
+    private final UserMapper userMapper;
 
-    public UserController(UserService userService) {
+    public UserController(UserService userService, UserMapper userMapper) {
         this.userService = userService;
+        this.userMapper = userMapper;
     }
 
     @Override
@@ -60,13 +63,19 @@ public class UserController implements UsersApi {
         return ResponseEntity.ok(dto);
     }
 
+    // Personensuche für die Personenauswahl, wenn Sekretariat oder Dekanat für andere eintragen.
+    // Als Rolle steht PROFESSOR im Ergebnis: Jede Person der Fakultät ist mindestens Professor.
+    // Eine höhere Rolle steht nur im Token der jeweiligen Person, nicht in der Datenbank.
     @Override
+    @PreAuthorize("hasAnyRole('SECRETARIAT', 'DEAN')")
     public ResponseEntity<List<User>> searchUsers(String search) {
-        // Wird in einem späteren Schritt implementiert
-        throw new ResponseStatusException(
-                HttpStatus.NOT_IMPLEMENTED,
-                "User search is not implemented yet"
-        );
+
+        List<User> result = userService.searchFacultyMembers(search)
+                .stream()
+                .map(user -> userMapper.toDto(user, Role.PROFESSOR))
+                .toList();
+
+        return ResponseEntity.ok(result);
     }
 
     private Role resolveRole(Authentication authentication) {

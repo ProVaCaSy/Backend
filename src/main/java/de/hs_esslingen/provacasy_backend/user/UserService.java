@@ -1,5 +1,6 @@
 package de.hs_esslingen.provacasy_backend.user;
 
+import java.util.Collection;
 import java.util.UUID;
 
 import org.springframework.security.oauth2.jwt.Jwt;
@@ -34,8 +35,22 @@ public class UserService {
         user.setFirstName(firstName);
         user.setLastName(lastName);
         user.setEmail(email);
+        user.setFacultyMember(isFacultyMember(jwt));
 
         return userRepository.save(user);
+    }
+
+    // Directory attribute only; authorization always uses the current JWT.
+    private boolean isFacultyMember(Jwt jwt) {
+        Object groups = jwt.getClaim("groups");
+        if (!(groups instanceof Collection<?> values)) {
+            return false;
+        }
+        return values.stream()
+                .filter(String.class::isInstance)
+                .map(String.class::cast)
+                .map(group -> group.substring(group.lastIndexOf('/') + 1))
+                .anyMatch(group -> group.equals("professors") || group.equals("dekanat"));
     }
 
     @Transactional(readOnly = true)

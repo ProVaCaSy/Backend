@@ -25,6 +25,17 @@ public class User {
     @Column(name = "email", nullable = false, unique = true)
     private String email;
 
+    @Column(name = "faculty_member", nullable = false)
+    private boolean facultyMember;
+
+    public boolean isFacultyMember() {
+        return facultyMember;
+    }
+
+    public void setFacultyMember(boolean facultyMember) {
+        this.facultyMember = facultyMember;
+    }
+
     protected User() {
         // Required by JPA
     }

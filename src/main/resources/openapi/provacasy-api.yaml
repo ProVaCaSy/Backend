@@ -17,7 +17,9 @@ tags:
   - name: absences
     description: Absence entries, approvals and iCalendar files
   - name: statistics
-    description: Vacation statistics and exports
+    description: Vacation statistics
+  - name: statistics-export
+    description: Faculty statistics exports (implementation pending)
   - name: vacation-entitlements
     description: Vacation entitlements by user and year
   - name: public-holidays
@@ -340,7 +342,7 @@ paths:
 
   /statistics/export:
     get:
-      tags: [statistics]
+      tags: [statistics-export]
       operationId: exportStatistics
       summary: Export faculty statistics as CSV or PDF
       description: Only SECRETARIAT and DEAN may export statistics.
@@ -689,6 +691,10 @@ components:
         user_id:
           type: string
           format: uuid
+        first_name:
+          type: string
+        last_name:
+          type: string
         entitlement_days:
           type: integer
           description: Entitled vacation days

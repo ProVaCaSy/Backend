@@ -8,13 +8,14 @@ import java.util.UUID;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
-import org.junit.jupiter.params.provider.EnumSource;
+import org.junit.jupiter.params.provider.CsvSource;
 
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationToken;
 
+import de.hs_esslingen.provacasy_backend.exception.ConflictException;
 import de.hs_esslingen.provacasy_backend.exception.ResourceNotFoundException;
 import de.hs_esslingen.provacasy_backend.user.User;
 import de.hs_esslingen.provacasy_backend.user.UserService;
@@ -76,11 +77,8 @@ class AbsenceDeleteServiceTest {
         verifyNoInteractions(mapper, userService);
     }
 
-    @ParameterizedTest
-    @ValueSource(strings = {
-        "PROFESSOR", "SECRETARIAT", "DEAN"
-    })
-    void shouldRejectDeletingOtherUsersAbsence(String role) {
+    @Test
+    void shouldRejectProfessorDeletingOtherUsersAbsence() {
 
         Absence absence = existingAbsence(
                 otherUser, AbsenceStatus.OPEN);
@@ -88,7 +86,7 @@ class AbsenceDeleteServiceTest {
         when(repository.findById(ABSENCE_ID))
                 .thenReturn(Optional.of(absence));
 
-        var auth = authentication(role);
+        var auth = authentication("PROFESSOR");
 
         assertThrows(
                 AccessDeniedException.class,
@@ -102,24 +100,43 @@ class AbsenceDeleteServiceTest {
         verify(repository, never()).flush();
     }
 
+    // Sekretariat und Dekanat dürfen Einträge anderer löschen, egal in welchem Status
     @ParameterizedTest
-    @EnumSource(
-            value = AbsenceStatus.class,
-            names = {"APPROVED", "REJECTED"}
-    )
-    void shouldRejectDeletingNonOpenAbsence(
-            AbsenceStatus status) {
+    @CsvSource({
+        "SECRETARIAT, OPEN", "SECRETARIAT, APPROVED", "SECRETARIAT, REJECTED",
+        "DEAN, OPEN", "DEAN, APPROVED", "DEAN, REJECTED"
+    })
+    void shouldLetManagementDeleteOtherUsersAbsence(
+            String role, AbsenceStatus status) {
 
-        Absence absence = existingAbsence(
-                currentUser, status);
+        Absence absence = existingAbsence(otherUser, status);
 
         when(repository.findById(ABSENCE_ID))
                 .thenReturn(Optional.of(absence));
 
-        var auth = authentication("PROFESSOR");
+        service.deleteAbsence(ABSENCE_ID, authentication(role));
+
+        verify(repository).delete(absence);
+        verify(repository).flush();
+    }
+
+    // Ein genehmigter Eintrag ist nicht mehr offen: Konflikt mit dem Status (409)
+    @ParameterizedTest
+    @ValueSource(strings = {
+        "PROFESSOR", "SECRETARIAT", "DEAN"
+    })
+    void shouldRejectDeletingOwnApprovedAbsence(String role) {
+
+        Absence absence = existingAbsence(
+                currentUser, AbsenceStatus.APPROVED);
+
+        when(repository.findById(ABSENCE_ID))
+                .thenReturn(Optional.of(absence));
+
+        var auth = authentication(role);
 
         assertThrows(
-                AccessDeniedException.class,
+                ConflictException.class,
                 () -> service.deleteAbsence(
                         ABSENCE_ID,
                         auth)
@@ -129,6 +146,22 @@ class AbsenceDeleteServiceTest {
                 .delete(any(Absence.class));
 
         verify(repository, never()).flush();
+    }
+
+    // Abgelehnte Einträge löscht die betroffene Person, nachdem sie die Ablehnung gesehen hat
+    @Test
+    void shouldDeleteOwnRejectedAbsence() {
+
+        Absence absence = existingAbsence(
+                currentUser, AbsenceStatus.REJECTED);
+
+        when(repository.findById(ABSENCE_ID))
+                .thenReturn(Optional.of(absence));
+
+        service.deleteAbsence(ABSENCE_ID, authentication("PROFESSOR"));
+
+        verify(repository).delete(absence);
+        verify(repository).flush();
     }
 
     @Test

@@ -12,6 +12,7 @@ import org.springframework.transaction.annotation.Transactional;
 import de.hs_esslingen.provacasy_backend.dto.AbsenceCreateRequest;
 import de.hs_esslingen.provacasy_backend.dto.AbsenceUpdateRequest;
 import de.hs_esslingen.provacasy_backend.exception.AbsenceOverlapException;
+import de.hs_esslingen.provacasy_backend.exception.ConflictException;
 import de.hs_esslingen.provacasy_backend.exception.InvalidRequestException;
 import de.hs_esslingen.provacasy_backend.exception.ResourceNotFoundException;
 import de.hs_esslingen.provacasy_backend.user.User;
@@ -193,19 +194,26 @@ public class AbsenceService {
                 authentication.getToken().getSubject()
         );
 
-        // Only the owner may cancel the absence
-        if (!currentUserId.equals(absence.getUser().getId())) {
+        boolean isOwnAbsence =
+                currentUserId.equals(absence.getUser().getId());
 
+        if (isOwnAbsence) {
+
+            // Own absences: open ones may be cancelled, rejected ones are
+            // deleted after the user has seen the rejection. Approved
+            // absences are no longer open, which is a state conflict (409).
+            if (absence.getStatus() == AbsenceStatus.APPROVED) {
+
+                throw new ConflictException(
+                        "Approved absences can no longer be deleted."
+                );
+            }
+
+        } else if (!hasManagementRole(authentication)) {
+
+            // Other users' absences: only secretariat and dean
             throw new AccessDeniedException(
                     "You may only delete your own absences."
-            );
-        }
-
-        // Only open absences may be cancelled
-        if (absence.getStatus() != AbsenceStatus.OPEN) {
-
-            throw new AccessDeniedException(
-                    "Only open absences may be deleted."
             );
         }
 
@@ -237,12 +245,13 @@ public class AbsenceService {
         boolean isOwnAbsence =
                 currentUserId.equals(absence.getUser().getId());
 
-        // Own absences can only be modified while OPEN
+        // Own absences can only be modified while OPEN.
+        // Not open anymore is a state conflict (409), not a missing right (403).
         if (isOwnAbsence) {
 
             if (absence.getStatus() != AbsenceStatus.OPEN) {
 
-                throw new AccessDeniedException(
+                throw new ConflictException(
                         "Only open absences may be modified."
                 );
             }
@@ -261,7 +270,7 @@ public class AbsenceService {
         // Rejected absences must not be modified
         if (absence.getStatus() == AbsenceStatus.REJECTED) {
 
-            throw new AccessDeniedException(
+            throw new ConflictException(
                     "Rejected absences cannot be modified."
             );
         }

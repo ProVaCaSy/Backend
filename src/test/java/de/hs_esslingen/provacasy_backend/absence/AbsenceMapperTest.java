@@ -39,6 +39,9 @@ class AbsenceMapperTest {
 
         assertEquals(42L, dto.getId());
         assertEquals(prof.getId(), dto.getUserId());
+        // Der Name kommt von der betroffenen Person (prof), nicht von der Person, die angelegt hat
+        assertEquals("Max", dto.getUserFirstName());
+        assertEquals("Mustermann", dto.getUserLastName());
         assertEquals(secretary.getId(), dto.getCreatedFrom());
         assertNull(dto.getUpdatedFrom());
         assertEquals(LocalDate.of(2026, 12, 21), dto.getStartDate());

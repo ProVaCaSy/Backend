@@ -4,6 +4,7 @@ import java.sql.SQLException;
 import java.net.URI;
 
 import jakarta.persistence.OptimisticLockException;
+import jakarta.validation.ConstraintViolationException;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -56,6 +57,16 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
                 ex.getMessage()
         );
     }
+
+    @ExceptionHandler(ConstraintViolationException.class)
+    public ProblemDetail handleConstraintViolation(
+        ConstraintViolationException ex) {
+        
+        return createProblem(
+                HttpStatus.BAD_REQUEST,
+                ex.getMessage()
+        );
+}
 
     @ExceptionHandler(AccessDeniedException.class)
     public ProblemDetail handleAccessDenied(

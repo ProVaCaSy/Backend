@@ -99,7 +99,10 @@ public class AbsenceController implements AbsencesApi {
     @PreAuthorize("hasRole('DEAN')")
     public ResponseEntity<Absence> approveAbsence(Long id) {
 
-        throw notImplemented();
+        return ResponseEntity.ok(
+                absenceService.approveAbsence(
+                        id, getCurrentAuthentication())
+        );
     }
 
     // POST: Reject absence
@@ -107,7 +110,10 @@ public class AbsenceController implements AbsencesApi {
     @PreAuthorize("hasRole('DEAN')")
     public ResponseEntity<Absence> rejectAbsence(Long id) {
 
-        throw notImplemented();
+        return ResponseEntity.ok(
+                absenceService.rejectAbsence(
+                        id, getCurrentAuthentication())
+        );
     }
 
     // POST: Approve all absences
@@ -115,7 +121,10 @@ public class AbsenceController implements AbsencesApi {
     @PreAuthorize("hasRole('DEAN')")
     public ResponseEntity<List<Absence>> approveAllAbsences() {
 
-        throw notImplemented();
+        return ResponseEntity.ok(
+                absenceService.approveAllAbsences(
+                        getCurrentAuthentication())
+        );
     }
 
     // GET: Download ICS file

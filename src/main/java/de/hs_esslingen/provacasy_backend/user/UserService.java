@@ -1,6 +1,7 @@
 package de.hs_esslingen.provacasy_backend.user;
 
 import java.util.Collection;
+import java.util.List;
 import java.util.UUID;
 
 import org.springframework.security.oauth2.jwt.Jwt;
@@ -60,6 +61,22 @@ public class UserService {
                 .orElseThrow(() -> new InvalidRequestException(
                         "User with ID " + id + " was not found."
                 ));
+    }
+
+    // Personensuche für Sekretariat und Dekanat. Leerzeichen am Rand werden ignoriert,
+    // ein leerer Suchtext ist ungültig (400), sonst käme die ganze Fakultät zurück.
+    @Transactional(readOnly = true)
+    public List<User> searchFacultyMembers(String search) {
+
+        String term = search == null ? "" : search.trim();
+
+        if (term.isEmpty()) {
+            throw new InvalidRequestException(
+                    "Search term must not be empty."
+            );
+        }
+
+        return userRepository.searchFacultyMembers(term);
     }
 
     private String requiredClaim(Jwt jwt, String name) {

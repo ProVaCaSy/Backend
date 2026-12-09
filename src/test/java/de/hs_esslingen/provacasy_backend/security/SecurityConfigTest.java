@@ -2,6 +2,7 @@
 package de.hs_esslingen.provacasy_backend.security;
 
 import de.hs_esslingen.provacasy_backend.user.UserController;
+import de.hs_esslingen.provacasy_backend.user.UserMapper;
 import de.hs_esslingen.provacasy_backend.user.UserService;
 
 import org.junit.jupiter.api.Test;
@@ -37,6 +38,10 @@ class SecurityConfigTest {
 
     @MockitoBean
     private UserService userService;
+
+    // Der UserController braucht seit der Personensuche auch den UserMapper
+    @MockitoBean
+    private UserMapper userMapper;
 
     @MockitoBean
     private JwtDecoder jwtDecoder;

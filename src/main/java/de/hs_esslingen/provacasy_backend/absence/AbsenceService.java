@@ -12,6 +12,7 @@ import org.springframework.transaction.annotation.Transactional;
 import de.hs_esslingen.provacasy_backend.dto.AbsenceCreateRequest;
 import de.hs_esslingen.provacasy_backend.dto.AbsenceUpdateRequest;
 import de.hs_esslingen.provacasy_backend.exception.AbsenceOverlapException;
+import de.hs_esslingen.provacasy_backend.exception.ConflictException;
 import de.hs_esslingen.provacasy_backend.exception.InvalidRequestException;
 import de.hs_esslingen.provacasy_backend.exception.ResourceNotFoundException;
 import de.hs_esslingen.provacasy_backend.user.User;
@@ -193,19 +194,26 @@ public class AbsenceService {
                 authentication.getToken().getSubject()
         );
 
-        // Only the owner may cancel the absence
-        if (!currentUserId.equals(absence.getUser().getId())) {
+        boolean isOwnAbsence =
+                currentUserId.equals(absence.getUser().getId());
 
+        if (isOwnAbsence) {
+
+            // Own absences: open ones may be cancelled, rejected ones are
+            // deleted after the user has seen the rejection. Approved
+            // absences are no longer open, which is a state conflict (409).
+            if (absence.getStatus() == AbsenceStatus.APPROVED) {
+
+                throw new ConflictException(
+                        "Approved absences can no longer be deleted."
+                );
+            }
+
+        } else if (!hasManagementRole(authentication)) {
+
+            // Other users' absences: only secretariat and dean
             throw new AccessDeniedException(
                     "You may only delete your own absences."
-            );
-        }
-
-        // Only open absences may be cancelled
-        if (absence.getStatus() != AbsenceStatus.OPEN) {
-
-            throw new AccessDeniedException(
-                    "Only open absences may be deleted."
             );
         }
 
@@ -216,6 +224,90 @@ public class AbsenceService {
         absenceRepository.flush();
     }
     
+    // POST approve: the dean approves an open absence (role check in the controller).
+    // Anything that is no longer open cannot be approved again (409).
+    @Transactional
+    public de.hs_esslingen.provacasy_backend.dto.Absence approveAbsence(
+            Long id,
+            JwtAuthenticationToken authentication) {
+
+        Absence absence = findAbsenceById(id);
+
+        if (absence.getStatus() != AbsenceStatus.OPEN) {
+
+            throw new ConflictException(
+                    "Only open absences can be approved."
+            );
+        }
+
+        return decide(absence, AbsenceStatus.APPROVED, authentication);
+    }
+
+    // POST reject: open absences and, afterwards, already approved ones may be
+    // rejected. A rejected absence no longer blocks the period (see constraint).
+    @Transactional
+    public de.hs_esslingen.provacasy_backend.dto.Absence rejectAbsence(
+            Long id,
+            JwtAuthenticationToken authentication) {
+
+        Absence absence = findAbsenceById(id);
+
+        if (absence.getStatus() == AbsenceStatus.REJECTED) {
+
+            throw new ConflictException(
+                    "The absence has already been rejected."
+            );
+        }
+
+        return decide(absence, AbsenceStatus.REJECTED, authentication);
+    }
+
+    // POST approve-all: approves every open absence in one transaction
+    @Transactional
+    public List<de.hs_esslingen.provacasy_backend.dto.Absence>
+            approveAllAbsences(JwtAuthenticationToken authentication) {
+
+        List<Absence> openAbsences =
+                absenceRepository.findByStatusOrderByStartDateAsc(
+                        AbsenceStatus.OPEN);
+
+        if (openAbsences.isEmpty()) {
+            return List.of();
+        }
+
+        User dean = userService.syncCurrentUser(
+                authentication.getToken()
+        );
+
+        for (Absence absence : openAbsences) {
+            absence.setStatus(AbsenceStatus.APPROVED);
+            absence.markUpdated(dean);
+        }
+
+        return absenceMapper.toDtoList(
+                absenceRepository.saveAllAndFlush(openAbsences)
+        );
+    }
+
+    // Shared part of approve and reject: set the new status and record who
+    // decided. Hibernate increments the version (later the ICS SEQUENCE).
+    private de.hs_esslingen.provacasy_backend.dto.Absence decide(
+            Absence absence,
+            AbsenceStatus newStatus,
+            JwtAuthenticationToken authentication) {
+
+        User dean = userService.syncCurrentUser(
+                authentication.getToken()
+        );
+
+        absence.setStatus(newStatus);
+        absence.markUpdated(dean);
+
+        return absenceMapper.toDto(
+                absenceRepository.saveAndFlush(absence)
+        );
+    }
+
     // Load absence or return HTTP 404 through exception handler
     private Absence findAbsenceById(Long id) {
 
@@ -237,12 +329,13 @@ public class AbsenceService {
         boolean isOwnAbsence =
                 currentUserId.equals(absence.getUser().getId());
 
-        // Own absences can only be modified while OPEN
+        // Own absences can only be modified while OPEN.
+        // Not open anymore is a state conflict (409), not a missing right (403).
         if (isOwnAbsence) {
 
             if (absence.getStatus() != AbsenceStatus.OPEN) {
 
-                throw new AccessDeniedException(
+                throw new ConflictException(
                         "Only open absences may be modified."
                 );
             }
@@ -261,7 +354,7 @@ public class AbsenceService {
         // Rejected absences must not be modified
         if (absence.getStatus() == AbsenceStatus.REJECTED) {
 
-            throw new AccessDeniedException(
+            throw new ConflictException(
                     "Rejected absences cannot be modified."
             );
         }

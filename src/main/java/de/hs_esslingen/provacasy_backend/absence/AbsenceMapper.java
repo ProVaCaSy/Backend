@@ -36,6 +36,10 @@ public interface AbsenceMapper {
     // Der volle Paketname beim DTO ist nötig, weil Entity und DTO beide "Absence" heißen.
     // Der kurze Name meint hier die Entity, weil sie im selben Paket liegt.
     @Mapping(target = "userId", source = "user.id")
+    // Name der betroffenen Person, damit der Kalender bei Kollegen den Namen zeigt und nicht
+    // nur die ID. Die Abfragen für den Kalender laden den User per join fetch mit.
+    @Mapping(target = "userFirstName", source = "user.firstName")
+    @Mapping(target = "userLastName", source = "user.lastName")
     @Mapping(target = "createdFrom", source = "createdFrom.id")
     @Mapping(target = "updatedFrom", source = "updatedFrom.id")
     de.hs_esslingen.provacasy_backend.dto.Absence toDto(Absence absence);

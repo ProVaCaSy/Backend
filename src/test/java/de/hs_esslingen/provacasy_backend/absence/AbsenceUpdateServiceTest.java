@@ -16,6 +16,7 @@ import org.springframework.security.oauth2.server.resource.authentication.JwtAut
 
 import de.hs_esslingen.provacasy_backend.dto.AbsenceUpdateRequest;
 import de.hs_esslingen.provacasy_backend.exception.AbsenceOverlapException;
+import de.hs_esslingen.provacasy_backend.exception.ConflictException;
 import de.hs_esslingen.provacasy_backend.exception.InvalidRequestException;
 import de.hs_esslingen.provacasy_backend.exception.ResourceNotFoundException;
 import de.hs_esslingen.provacasy_backend.user.User;
@@ -199,7 +200,7 @@ class AbsenceUpdateServiceTest {
         var request = updateRequest();
 
         assertThrows(
-                AccessDeniedException.class,
+                ConflictException.class,
                 () -> service.updateAbsence(
                         ABSENCE_ID,
                         request,
@@ -225,7 +226,7 @@ class AbsenceUpdateServiceTest {
         var request = updateRequest();
 
         assertThrows(
-                AccessDeniedException.class,
+                ConflictException.class,
                 () -> service.updateAbsence(
                         ABSENCE_ID,
                         request,
@@ -253,7 +254,7 @@ class AbsenceUpdateServiceTest {
         var request = updateRequest();
 
         assertThrows(
-                AccessDeniedException.class,
+                ConflictException.class,
                 () -> service.updateAbsence(
                         ABSENCE_ID,
                         request,

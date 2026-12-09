@@ -627,6 +627,12 @@ components:
           type: string
           format: uuid
           description: Affected user
+        user_first_name:
+          type: string
+          description: First name of the affected user, so the calendar can show who is absent
+        user_last_name:
+          type: string
+          description: Last name of the affected user
         created_from:
           type: string
           format: uuid

@@ -20,6 +20,12 @@ import de.hs_esslingen.provacasy_backend.dto.AbsenceStatus;
 import de.hs_esslingen.provacasy_backend.dto.AbsenceCreateRequest;
 import de.hs_esslingen.provacasy_backend.dto.AbsenceUpdateRequest;
 
+/**
+ * REST-Controller für die Verwaltung von Abwesenheiten.
+ * Implementiert die aus OpenAPI generierten Endpunkte,
+ * überprüft die erforderlichen Fachrollen und delegiert
+ * die Geschäftslogik an den AbsenceService.
+ */
 @RestController
 @RequestMapping("/api")
 public class AbsenceController implements AbsencesApi {
@@ -30,7 +36,7 @@ public class AbsenceController implements AbsencesApi {
         this.absenceService = absenceService;
     }
 
-    // GET: List absences
+    // GET: Abwesenheiten eines Zeitraums abrufen, optional gefiltert nach ihrem Genehmigungsstatus
     @Override
     @PreAuthorize("hasAnyRole('PROFESSOR', 'SECRETARIAT', 'DEAN')")
     public ResponseEntity<List<Absence>> listAbsences(
@@ -43,28 +49,32 @@ public class AbsenceController implements AbsencesApi {
         );
     }
 
-    // POST: Create absence
+    // POST: Abwesenheit erstellen
     @Override
     @PreAuthorize("hasAnyRole('PROFESSOR', 'SECRETARIAT', 'DEAN')")
     public ResponseEntity<Absence> createAbsence(
             AbsenceCreateRequest request) {
 
+        // Aktuelle Benutzeridentität für die fachlichen Prüfungen abrufen
         JwtAuthenticationToken authentication =
                 getCurrentAuthentication();
 
+        // Erstellung vollständig an den Service delegieren
         Absence createdAbsence =
                 absenceService.createAbsence(request, authentication);
 
+        // URI der neu erstellten Ressource bestimmen
         URI location = URI.create(
                 "/api/absences/" + createdAbsence.getId()
         );
 
+        // HTTP 201 mit Location-Header und erstelltem DTO zurückgeben
         return ResponseEntity
                 .created(location)
                 .body(createdAbsence);
     }
 
-    // PUT: Update absence
+    // PUT: Abwesenheit bearbeiten
     @Override
     @PreAuthorize("hasAnyRole('PROFESSOR', 'SECRETARIAT', 'DEAN')")
     public ResponseEntity<Absence> updateAbsence(
@@ -81,7 +91,7 @@ public class AbsenceController implements AbsencesApi {
         return ResponseEntity.ok(updatedAbsence);
     }
 
-    // DELETE: Delete absence
+    // DELETE: Abwesenheit löschen
     @Override
     @PreAuthorize("hasAnyRole('PROFESSOR', 'SECRETARIAT', 'DEAN')")
     public ResponseEntity<Void> deleteAbsence(Long id) {
@@ -94,7 +104,7 @@ public class AbsenceController implements AbsencesApi {
         return ResponseEntity.noContent().build();
     }
 
-    // POST: Approve absence
+    // POST: Abwesenheit genehmigen
     @Override
     @PreAuthorize("hasRole('DEAN')")
     public ResponseEntity<Absence> approveAbsence(Long id) {
@@ -105,7 +115,7 @@ public class AbsenceController implements AbsencesApi {
         );
     }
 
-    // POST: Reject absence
+    // POST: Abwesenheit ablehnen
     @Override
     @PreAuthorize("hasRole('DEAN')")
     public ResponseEntity<Absence> rejectAbsence(Long id) {
@@ -116,7 +126,7 @@ public class AbsenceController implements AbsencesApi {
         );
     }
 
-    // POST: Approve all absences
+    // POST: Alle Abwesenheiten genehmigen
     @Override
     @PreAuthorize("hasRole('DEAN')")
     public ResponseEntity<List<Absence>> approveAllAbsences() {
@@ -134,7 +144,7 @@ public class AbsenceController implements AbsencesApi {
         throw notImplemented();
     }
 
-    // Retrieve authenticated Keycloak user
+    // Keycloak-Authentifizierungstoken des aktuell angemeldeten Benutzers abrufen
     private JwtAuthenticationToken getCurrentAuthentication() {
 
         Authentication authentication =

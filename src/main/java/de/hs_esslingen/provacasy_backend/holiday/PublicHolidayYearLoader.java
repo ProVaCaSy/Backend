@@ -9,7 +9,11 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
-/** Stores one complete year atomically before it may be cached in memory. */
+/**
+ * Lädt vollständige Feiertagsjahre aus PostgreSQL.
+ * Importiert fehlende oder unvollständige Jahre über die externe API.
+ * Speichert Feiertage und Importmarkierung atomar in einer Transaktion.
+ */
 @Service
 public class PublicHolidayYearLoader {
 
@@ -26,22 +30,40 @@ public class PublicHolidayYearLoader {
         this.entityManager = entityManager;
     }
 
+    // Eigenständige Transaktion verwenden, damit der Import
+    // vollständig abgeschlossen wird, bevor das Ergebnis gecacht wird
     @Transactional(propagation = Propagation.REQUIRES_NEW)
     public List<PublicHoliday> load(int year) {
+
         LocalDate from = LocalDate.of(year, 1, 1);
         LocalDate to = LocalDate.of(year, 12, 31);
+
+         // Bereits gespeicherte Feiertage des Jahres laden
         List<PublicHoliday> stored = repository.findByHolidayDateBetweenOrderByHolidayDate(from, to);
+
+        // Nur vollständig markierte und nicht leere Jahre wiederverwenden
         if (importedYears.existsById((short) year) && !stored.isEmpty()) {
             return stored;
         }
+
+        // Neue Daten zuerst abrufen und validieren,
+        // bevor vorhandene Daten verändert werden
         List<PublicHoliday> fetched = client.fetchHolidays(year);
-        // Replace partial data from earlier imports only after the external response is valid.
+
+        // Unvollständige Daten früherer Importe entfernen
         if (!stored.isEmpty()) {
+
             repository.deleteAllInBatch(stored);
-            // Bulk deletion bypasses JPA's persistence context.
+            
+            // Bulk-Löschung umgeht den JPA-Persistence-Context.
+            // Veraltete verwaltete Entities deshalb entfernen.
             entityManager.clear();
         }
+
+        // Validierte Feiertage vollständig speichern
         repository.saveAllAndFlush(fetched);
+
+        // Jahr erst nach erfolgreicher Speicherung als importiert markieren
         importedYears.saveAndFlush(new PublicHolidayImportYear(year));
         return fetched;
     }

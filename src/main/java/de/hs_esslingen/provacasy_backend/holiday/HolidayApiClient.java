@@ -19,7 +19,12 @@ import org.springframework.web.client.RestClientException;
 import org.springframework.web.server.ResponseStatusException;
 import org.springframework.web.util.UriComponentsBuilder;
 
-/** Client for the external Baden-Württemberg holiday data source. */
+/**
+ * Client für die externe Feiertags-API von Baden-Württemberg.
+ * Ruft Feiertage eines Jahres ab, validiert die Antwort,
+ * filtert nicht relevante Einträge und ergänzt projektspezifische
+ * arbeitsfreie Tage.
+ */
 @Component
 public class HolidayApiClient {
 
@@ -33,8 +38,11 @@ public class HolidayApiClient {
     }
 
     public List<PublicHoliday> fetchHolidays(int year) {
+
         Map<String, Map<String, String>> response = requestHolidays(year);
 
+        // Feiertage chronologisch sortieren und mehrere Feiertage
+        // am selben Datum zu einem Eintrag zusammenführen
         Map<LocalDate, String> dates = new TreeMap<>();
         int legalEntries = 0;
         for (var entry : response.entrySet()) {
@@ -48,23 +56,33 @@ public class HolidayApiClient {
             }
         }
 
-        // Reject obviously incomplete responses instead of caching incorrect totals.
-        // Two statutory holidays may coincide (e.g. May 1 and Ascension in 2008).
+        // Plausibilitätsprüfung anhand erwarteter Feiertagseinträge
+        // und feststehender Feiertagsdaten.
+        // Der Reformationstag war 2017 eine besondere Ausnahme
         int expectedEntries = year == 2017 ? 13 : 12;
         if (legalEntries != expectedEntries || !hasFixedHolidays(dates, year)) {
             throw unavailable(null);
         }
+
+        // Heiligabend und Silvester gelten entsprechend unseren fachlichen Anforderungen als arbeitsfrei
         dates.put(LocalDate.of(year, 12, 24), "Heiligabend");
         dates.put(LocalDate.of(year, 12, 31), "Silvester");
+
+        // Validierte Daten in persistierbare Entities umwandeln
         return dates.entrySet().stream()
                 .map(entry -> new PublicHoliday(entry.getKey(), entry.getValue())).toList();
     }
 
     private Map<String, Map<String, String>> requestHolidays(int year) {
+
+        // Erstellt die externe Anfrage für das gewünschte Kalenderjahr
+        // und beschränkt die Ergebnisse auf Baden-Württemberg
         URI uri = UriComponentsBuilder.fromUriString(apiUrl)
                 .queryParam("jahr", year)
                 .queryParam("nur_land", "BW")
                 .build().toUri();
+        
+        // Externe JSON-Antwort in eine verschachtelte Java-Map umwandeln.
         Map<String, Map<String, String>> response;
         try {
             response = restClient.get().uri(uri).accept(MediaType.APPLICATION_JSON)
@@ -105,7 +123,6 @@ public class HolidayApiClient {
         return date;
     }
 
-    // These are added by our application, not statutory public holidays.
     private boolean isAddedByApplication(LocalDate date, int year) {
         return date.equals(LocalDate.of(year, 12, 24)) || date.equals(LocalDate.of(year, 12, 31));
     }
@@ -121,6 +138,7 @@ public class HolidayApiClient {
                 && (year != 2017 || dates.containsKey(LocalDate.of(year, 10, 31)));
     }
 
+    // Liefert einen einheitlichen Fehler, wenn keine verlässlichen Feiertagsdaten von der externen API verfügbar sind
     private ResponseStatusException unavailable(Throwable cause) {
         return new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE,
                 "Public holiday data is temporarily unavailable or incomplete.", cause);

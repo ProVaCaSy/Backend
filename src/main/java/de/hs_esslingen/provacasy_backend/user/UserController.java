@@ -18,6 +18,11 @@ import de.hs_esslingen.provacasy_backend.api.UsersApi;
 import de.hs_esslingen.provacasy_backend.dto.Role;
 import de.hs_esslingen.provacasy_backend.dto.User;
 
+/**
+ * REST-Schnittstelle für Benutzerinformationen und Personensuche.
+ * Liefert das Profil des angemeldeten Benutzers einschließlich
+ * seiner aktuellen Fachrolle an das Frontend.
+ */
 @RestController
 @RequestMapping("/api")
 public class UserController implements UsersApi {
@@ -33,10 +38,12 @@ public class UserController implements UsersApi {
     @Override
     public ResponseEntity<User> getCurrentUser() {
 
+        // Bereits geprüfte Authentifizierung aus Spring Security abrufen.
         Authentication authentication =
                 SecurityContextHolder.getContext()
                         .getAuthentication();
 
+         // Sicherstellen, dass eine JWT-Authentifizierung vorliegt
         if (!(authentication instanceof JwtAuthenticationToken jwtAuth)) {
             throw new ResponseStatusException(
                     HttpStatus.UNAUTHORIZED,
@@ -48,7 +55,7 @@ public class UserController implements UsersApi {
         de.hs_esslingen.provacasy_backend.user.User savedUser =
                 userService.syncCurrentUser(jwtAuth.getToken());
 
-        // Fachrolle bestimmen
+        // Spring-Security-Authority in den OpenAPI-Rollentyp umwandeln
         Role role = resolveRole(authentication);
 
         // Datenbank-Entity in OpenAPI-DTO umwandeln

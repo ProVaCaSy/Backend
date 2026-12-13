@@ -10,9 +10,17 @@ import org.springframework.transaction.annotation.Transactional;
 
 import de.hs_esslingen.provacasy_backend.exception.InvalidRequestException;
 
+/**
+ * Verwaltet die lokalen Benutzerinformationen der Anwendung.
+ * Synchronisiert die Profildaten aus Keycloak mit PostgreSQL
+ * und ermöglicht die Suche nach Fakultätsmitgliedern.
+ *
+ * Die Autorisierung erfolgt weiterhin anhand des aktuellen JWTs.
+ */
 @Service
 public class UserService {
 
+    // Dependency Injection
     private final UserRepository userRepository;
 
     public UserService(UserRepository userRepository) {
@@ -22,17 +30,21 @@ public class UserService {
     @Transactional
     public User syncCurrentUser(Jwt jwt) {
 
+        // Keycloak-Subject als stabilen lokalen Primärschlüssel verwenden
         UUID id = UUID.fromString(jwt.getSubject());
 
+        // Erforderliche Profildaten aus den JWT-Claims übernehmen
         String firstName = requiredClaim(jwt, "given_name");
         String lastName = requiredClaim(jwt, "family_name");
         String email = requiredClaim(jwt, "email");
 
+        // Vorhandenen Benutzer laden oder beim ersten Aufruf neu anlegen
         User user = userRepository.findById(id)
                 .orElseGet(() -> new User(
                         id, firstName, lastName, email
                 ));
 
+        // Lokale Profildaten mit den aktuellen JWT-Daten synchronisieren
         user.setFirstName(firstName);
         user.setLastName(lastName);
         user.setEmail(email);
@@ -41,7 +53,8 @@ public class UserService {
         return userRepository.save(user);
     }
 
-    // Directory attribute only; authorization always uses the current JWT.
+    // Fakultätsmerkmal für Personensuche und Statistik ermitteln
+    // Dieses Merkmal wird nicht für die Autorisierung verwendet
     private boolean isFacultyMember(Jwt jwt) {
         Object groups = jwt.getClaim("groups");
         if (!(groups instanceof Collection<?> values)) {
@@ -54,6 +67,7 @@ public class UserService {
                 .anyMatch(group -> group.equals("professors") || group.equals("dekanat"));
     }
 
+    // Lokalen Benutzer anhand seiner Keycloak-UUID laden
     @Transactional(readOnly = true)
     public User findById(UUID id) {
 
@@ -79,6 +93,7 @@ public class UserService {
         return userRepository.searchFacultyMembers(term);
     }
 
+    // Verhindert die Speicherung unvollständiger Benutzerprofile.
     private String requiredClaim(Jwt jwt, String name) {
 
         String value = jwt.getClaimAsString(name);

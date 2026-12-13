@@ -22,12 +22,19 @@ import org.springframework.http.HttpStatusCode;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.context.request.WebRequest;
 
+/**
+ * Zentrale Fehlerbehandlung der REST-API.
+ * Übersetzt fachliche und technische Exceptions in
+ * standardisierte HTTP-Fehlerantworten nach RFC 9457.
+ * Behandelt auch Datenbank- und Versionskonflikte.
+ */
 @RestControllerAdvice
 public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
 
     private static final Logger log =
             LoggerFactory.getLogger(GlobalExceptionHandler.class);
 
+    // Ungültige fachliche Eingaben als HTTP 400 zurückgeben
     @ExceptionHandler(InvalidRequestException.class)
     public ProblemDetail handleInvalidRequest(
             InvalidRequestException ex) {
@@ -37,7 +44,8 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
                 ex.getMessage()
         );
     }
-
+    
+    // Nicht gefundene Ressourcen als HTTP 404 zurückgeben
     @ExceptionHandler(ResourceNotFoundException.class)
     public ProblemDetail handleResourceNotFound(
             ResourceNotFoundException ex) {
@@ -48,6 +56,7 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
         );
     }
 
+    // Konflikte bei parallelen Änderungen als HTTP 409 zurückgeben
     @ExceptionHandler(ConflictException.class)
     public ProblemDetail handleConflict(
             ConflictException ex) {
@@ -57,7 +66,8 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
                 ex.getMessage()
         );
     }
-
+ 
+    // Datenbank-Constraint-Verletzungen als HTTP 400 zurückgeben
     @ExceptionHandler(ConstraintViolationException.class)
     public ProblemDetail handleConstraintViolation(
         ConstraintViolationException ex) {
@@ -68,6 +78,7 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
         );
 }
 
+    // Berechtigungsfehler als HTTP 403 zurückgeben
     @ExceptionHandler(AccessDeniedException.class)
     public ProblemDetail handleAccessDenied(
             AccessDeniedException ex) {
@@ -78,6 +89,7 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
         );
     }
 
+    // Optimistic Locking-Fehler als HTTP 409 zurückgeben
     @ExceptionHandler({
         OptimisticLockingFailureException.class,
         OptimisticLockException.class
@@ -90,12 +102,14 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
         );
     }
 
+    // Datenbank-Constraint-Verletzungen als HTTP 409 zurückgeben
     @ExceptionHandler(DataIntegrityViolationException.class)
     public ProblemDetail handleDataIntegrityViolation(
             DataIntegrityViolationException ex) {
 
         Throwable cause = ex;
 
+        // Verschachtelte Exceptions bis zur eigentlichen SQL-Ursache durchsuchen
         while (cause != null) {
             if (cause instanceof SQLException sqlException
                     && "23P01".equals(sqlException.getSQLState())) {
@@ -108,6 +122,8 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
             cause = cause.getCause();
         }
 
+        // Unerwartete Datenbankfehler serverseitig protokollieren,
+        // ohne interne technische Details an den Client weiterzugeben
         log.error("Unexpected database constraint violation", ex);
 
         return createProblem( 
@@ -116,6 +132,7 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
         );
     }
 
+    // Erstellt eine standardisierte ProblemDetail-Fehlerantwort
     private ProblemDetail createProblem(
             HttpStatus status, String detail) {
 

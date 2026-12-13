@@ -23,6 +23,12 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.options;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 
+/**
+ * Überprüft die HTTP-Sicherheitsregeln des Backends.
+ * Testet fehlende Authentifizierung, fehlende Berechtigungen
+ * und die konfigurierte CORS-Zugriffskontrolle.
+ */
+
 @WebMvcTest(
     value = UserController.class,
     properties = "app.cors.allowed-origins=https://provacasy.hs-esslingen.com"
@@ -46,12 +52,15 @@ class SecurityConfigTest {
     @MockitoBean
     private JwtDecoder jwtDecoder;
 
+    // Anfragen ohne Authentifizierung müssen mit HTTP 401 abgelehnt werden.
     @Test
     void withoutTokenShouldReturn401() throws Exception {
         mockMvc.perform(get("/api/users/me"))
                 .andExpect(status().isUnauthorized());
     }
 
+    // Ein authentifizierter Benutzer ohne Fachrolle
+    // darf nicht auf die Abwesenheitsverwaltung zugreifen
     @Test
     void studentShouldNotAccessProtectedEndpoint() throws Exception {
         mockMvc.perform(get("/api/absences")

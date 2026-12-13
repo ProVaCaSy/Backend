@@ -21,10 +21,18 @@ import de.hs_esslingen.provacasy_backend.user.User;
 import de.hs_esslingen.provacasy_backend.user.UserService;
 
 import static org.junit.jupiter.api.Assertions.*;
+import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.*;
+
+/**
+ * Unit-Tests für das Erstellen von Abwesenheiten.
+ * Überprüft Datumsvalidierung, Berechtigungen, initialen Status
+ * und Überschneidungen unabhängig von der Datenbank.
+ */
 
 class AbsenceCreateServiceTest {
 
+    // Abhängigkeiten des Services durch kontrollierbare Testobjekte ersetzen.
     private final AbsenceRepository repository =
             mock(AbsenceRepository.class);
 
@@ -34,6 +42,7 @@ class AbsenceCreateServiceTest {
     private final UserService userService =
             mock(UserService.class);
 
+    // Tatsächliche Geschäftslogik mit gemockten Abhängigkeiten testen.
     private final AbsenceService service =
             new AbsenceService(repository, mapper, userService);
 
@@ -156,22 +165,29 @@ class AbsenceCreateServiceTest {
     @Test
     void shouldRejectOverlappingAbsence() {
 
+        // ARRANGE: Authentifizierung und Request vorbereiten.
         var authentication = authentication("PROFESSOR");
         var request = createRequest(null);
 
+        // Erfolgreiche Benutzersynchronisierung simulieren.
         when(userService.syncCurrentUser(authentication.getToken()))
                 .thenReturn(currentUser);
 
+        // Repository so konfigurieren, dass eine Überschneidung existiert.
         when(repository.existsOverlap(
                 currentUser, startDate, endDate))
                 .thenReturn(true);
 
+        // ACT + ASSERT: Methode ausführen und erwartete Exception prüfen.
         assertThrows(
                 AbsenceOverlapException.class,
                 () -> service.createAbsence(request, authentication)
         );
 
+        // Sicherstellen, dass keine Abwesenheit gespeichert wird.
         verify(repository, never()).saveAndFlush(any(Absence.class));
+
+        // Ohne erfolgreiche Speicherung darf kein DTO erzeugt werden.
         verifyNoInteractions(mapper);
     }
 

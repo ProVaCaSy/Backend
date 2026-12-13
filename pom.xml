@@ -165,6 +165,7 @@
 			</plugin>
 			<plugin>
 				<groupId>org.openapitools</groupId>
+				<!-- Generiert Java-Interfaces und DTOs aus der OpenAPI-Spezifikation. -->
 				<artifactId>openapi-generator-maven-plugin</artifactId>
 				<version>${openapi-generator.version}</version>
 				<executions>
@@ -181,11 +182,15 @@
 							<generateApiTests>false</generateApiTests>
 							<generateModelTests>false</generateModelTests>
 							<configOptions>
+							    <!-- Nur Schnittstellen generieren, Geschäftslogik selbst implementieren. -->
 								<interfaceOnly>true</interfaceOnly>
+								<!-- Generierten Code an Spring Boot 4 anpassen. -->
 								<useSpringBoot4>true</useSpringBoot4>
+								<!-- Validierungsregeln aus der Spezifikation übernehmen. -->
 								<useBeanValidation>true</useBeanValidation>
 								<useTags>true</useTags>
 								<openApiNullable>false</openApiNullable>
+								<!-- Keine Standardimplementierungen für API-Methoden erzeugen. -->
 								<skipDefaultInterface>true</skipDefaultInterface>
 								<documentationProvider>none</documentationProvider>
 								<annotationLibrary>none</annotationLibrary>

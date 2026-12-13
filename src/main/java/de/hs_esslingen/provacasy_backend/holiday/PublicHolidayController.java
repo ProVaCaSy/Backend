@@ -9,6 +9,10 @@ import org.springframework.web.bind.annotation.RestController;
 
 import de.hs_esslingen.provacasy_backend.api.PublicHolidaysApi;
 
+/**
+ * REST-Controller für die Feiertage eines Kalenderjahres.
+ * Stellt Feiertagsinformationen für die Kalenderansicht bereit.
+ */
 @RestController
 @RequestMapping("/api")
 public class PublicHolidayController implements PublicHolidaysApi {
@@ -21,6 +25,7 @@ public class PublicHolidayController implements PublicHolidaysApi {
         this.mapper = mapper;
     }
 
+    // Feiertage des gewünschten Jahres laden und in DTOs umwandeln
     @Override
     @PreAuthorize("hasAnyRole('PROFESSOR', 'SECRETARIAT', 'DEAN')")
     public ResponseEntity<List<de.hs_esslingen.provacasy_backend.dto.PublicHoliday>> listPublicHolidays(Integer year) {

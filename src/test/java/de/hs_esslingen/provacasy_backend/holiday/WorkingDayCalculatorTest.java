@@ -10,6 +10,12 @@ import de.hs_esslingen.provacasy_backend.exception.InvalidRequestException;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.*;
 
+/**
+ * Unit-Tests für die Arbeitstageberechnung.
+ * Überprüft Feiertage, Wochenenden, Sondertage,
+ * Jahreswechsel und inklusive Datumsgrenzen.
+ */
+
 class WorkingDayCalculatorTest {
 
     private final PublicHolidayService service = mock(PublicHolidayService.class);
@@ -17,14 +23,22 @@ class WorkingDayCalculatorTest {
 
     @Test
     void shouldExcludeChristmasWeekendAndSpecialDaysAcrossYears() {
+
+        // Feiertage des ersten Jahres simulieren
         when(service.getHolidays(2026)).thenReturn(List.of(
                 new PublicHolidayService.Holiday(LocalDate.of(2026, 12, 24), "Heiligabend"),
                 new PublicHolidayService.Holiday(LocalDate.of(2026, 12, 25), "Weihnachten"),
                 new PublicHolidayService.Holiday(LocalDate.of(2026, 12, 26), "Weihnachten"),
                 new PublicHolidayService.Holiday(LocalDate.of(2026, 12, 31), "Silvester")));
+        
+        // Feiertage des Folgejahres simulieren
         when(service.getHolidays(2027)).thenReturn(List.of(
                 new PublicHolidayService.Holiday(LocalDate.of(2027, 1, 1), "Neujahr")));
+
+        // Erwartete fünf Arbeitstage im gesamten Zeitraum überprüfen
         assertEquals(5, calculator.countWorkingDays(LocalDate.of(2026, 12, 23), LocalDate.of(2027, 1, 4)));
+        
+        // Sicherstellen, dass die Feiertage beider Jahre geladen wurden
         verify(service).getHolidays(2026);
         verify(service).getHolidays(2027);
     }

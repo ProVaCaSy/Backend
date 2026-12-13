@@ -29,6 +29,7 @@ import de.hs_esslingen.provacasy_backend.user.User;
 import de.hs_esslingen.provacasy_backend.user.UserRepository;
 import de.hs_esslingen.provacasy_backend.user.UserService;
 
+// Service für die Berechnung von Urlaubsstatistiken.
 @Service
 public class StatisticsService {
 
@@ -50,10 +51,14 @@ public class StatisticsService {
 
     @Transactional
     public StatisticsResponse getStatistics(Integer requestedYear, JwtAuthenticationToken authentication) {
+
+        // Berechtigungen prüfen: Nur Fakultätsmitglieder dürfen Statistiken einsehen.
         boolean facultyView = hasRole(authentication, "ROLE_SECRETARIAT") || hasRole(authentication, "ROLE_DEAN");
         if (!facultyView && !hasRole(authentication, "ROLE_PROFESSOR")) {
             throw new AccessDeniedException("Statistics require a faculty role.");
         }
+
+        // Jahr validieren: Nur Jahre zwischen 2000 und 9999 sind zulässig.
         int currentYear = Year.now(ZoneId.of("Europe/Berlin")).getValue();
         int year = requestedYear == null ? currentYear : requestedYear;
         if (year < 2000 || year > 9999) {
@@ -63,24 +68,29 @@ public class StatisticsService {
             throw new AccessDeniedException("Professors may only view the current year.");
         }
 
-        // Synchronize the caller just as /users/me does.
+        // Aktuelle Benutzeridentität synchronisieren und die Liste der relevanten Benutzer abrufen
         User caller = userService.syncCurrentUser(authentication.getToken());
         List<User> users = facultyView
                 ? userRepository.findByFacultyMemberTrueOrderByLastNameAscFirstNameAscIdAsc()
                 : List.of(caller);
         LocalDate from = LocalDate.of(year, 1, 1);
         LocalDate to = LocalDate.of(year, 12, 31);
-        // Fetch once for the requested year, then reuse the same holiday set for every person.
+
+        // Feiertage des Jahres abrufen, um Arbeitstage korrekt zu zählen
         Set<LocalDate> holidays = workingDayCalculator.holidaysForYear(year);
 
+        // Abwesenheiten des Jahres abrufen und nach Benutzer gruppieren, nur offene und genehmigte Abwesenheiten berücksichtigen
         List<Absence> absences = facultyView
                 ? absenceRepository.findInPeriod(from, to)
                 : absenceRepository.findInPeriodForUser(caller.getId(), from, to);
+
+        // Abwesenheiten nach Benutzer-ID gruppieren, um die Berechnung zu erleichtern
         Map<UUID, List<Absence>> byUser = absences.stream()
                 .filter(absence -> absence.getStatus() == AbsenceStatus.OPEN
                         || absence.getStatus() == AbsenceStatus.APPROVED)
                 .collect(Collectors.groupingBy(absence -> absence.getUser().getId()));
 
+        // Für jeden Benutzer die Statistik berechnen und in der Antwort zusammenfassen
         List<VacationStatistics> statistics = users.stream()
                 .map(user -> calculate(user, year, from, to, holidays,
                         byUser.getOrDefault(user.getId(), List.of())))
@@ -91,13 +101,18 @@ public class StatisticsService {
         return response;
     }
 
+    // Berechnet die Statistik für einen einzelnen Benutzer, einschließlich der Aufschlüsselung nach Monaten
     private VacationStatistics calculate(User user, int year, LocalDate from, LocalDate to,
             Set<LocalDate> holidays, List<Absence> absences) {
         int[] monthly = new int[12];
+
+        // Doppelte Tage vermeiden, falls mehrere Abwesenheiten denselben Tag abdecken
         Set<LocalDate> countedDays = new HashSet<>();
         for (Absence absence : absences) {
             LocalDate start = absence.getStartDate().isBefore(from) ? from : absence.getStartDate();
             LocalDate end = absence.getEndDate().isAfter(to) ? to : absence.getEndDate();
+
+            // Jeden Tag im Abwesenheitszeitraum prüfen und Arbeitstage zählen
             for (LocalDate day = start; !day.isAfter(end); day = day.plusDays(1)) {
                 if (workingDayCalculator.isWorkingDay(day, holidays) && countedDays.add(day)) {
                     monthly[day.getMonthValue() - 1]++;
@@ -105,6 +120,7 @@ public class StatisticsService {
             }
         }
 
+        // Monatliche Aufschlüsselung in DTOs umwandeln und Gesamtanzahl der genutzten Tage berechnen
         List<MonthlyVacationDays> breakdown = new ArrayList<>(12);
         int used = 0;
         for (int month = 1; month <= 12; month++) {
@@ -114,9 +130,11 @@ public class StatisticsService {
             breakdown.add(entry);
             used += monthly[month - 1];
         }
+        // Urlaubsanspruch und verbleibende Tage abrufen
         int entitlement = entitlementService.getEntitlement(user.getId(), year);
         int remaining = entitlement - used;
 
+        // Ergebnisobjekt erstellen und mit den berechneten Werten füllen
         VacationStatistics result = new VacationStatistics();
         result.setUserId(user.getId());
         result.setFirstName(user.getFirstName());
@@ -129,6 +147,7 @@ public class StatisticsService {
         return result;
     }
 
+    // Prüft, ob der authentifizierte Benutzer eine bestimmte Rolle hat
     private boolean hasRole(JwtAuthenticationToken authentication, String role) {
         return authentication.getAuthorities().stream()
                 .anyMatch(authority -> authority.getAuthority().equals(role));

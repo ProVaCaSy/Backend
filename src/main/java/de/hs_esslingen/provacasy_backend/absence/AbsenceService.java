@@ -18,6 +18,12 @@ import de.hs_esslingen.provacasy_backend.exception.ResourceNotFoundException;
 import de.hs_esslingen.provacasy_backend.user.User;
 import de.hs_esslingen.provacasy_backend.user.UserService;
 
+/**
+ * Enthält die Geschäftslogik der Abwesenheitsverwaltung.
+ * Prüft Datumsbereiche, Eigentümerschaft, Fachrollen,
+ * Genehmigungsstatus und zeitliche Überschneidungen.
+ * Verwaltet die Speicherung und Umwandlung in API-DTOs.
+ */
 @Service
 public class AbsenceService {
 
@@ -35,7 +41,7 @@ public class AbsenceService {
         this.userService = userService;
     }
 
-    // GET: List absences within a date range
+    // GET: Abwesenheiten laden, die in den angegebenen Zeitraum fallen
     @Transactional(readOnly = true)
     public List<de.hs_esslingen.provacasy_backend.dto.Absence>
             listAbsences(
@@ -52,32 +58,35 @@ public class AbsenceService {
             absences = absenceRepository.findInPeriod(from, to);
 
         } else {
-
+        // OpenAPI-Enum in den internen Datenbank-Enum umwandeln
             AbsenceStatus entityStatus =
                     AbsenceStatus.valueOf(status.name());
 
             absences = absenceRepository.findInPeriodWithStatus(
                     from, to, entityStatus);
         }
-
+        // Datenbank-Entities nicht direkt an das Frontend weitergeben
         return absenceMapper.toDtoList(absences);
     }
 
-    // POST: Create a new absence
+    // POST: Abwesenheit erstellen
     @Transactional
     public de.hs_esslingen.provacasy_backend.dto.Absence createAbsence(
             AbsenceCreateRequest request,
             JwtAuthenticationToken authentication) {
 
+        // Ungültige Datumsbereiche vor der Verarbeitung ablehnen
         validateDateRange(
                 request.getStartDate(),
                 request.getEndDate()
         );
 
+        // Identität des Erstellers ausschließlich aus dem geprüften JWT beziehen
         UUID currentUserId = UUID.fromString(
                 authentication.getToken().getSubject()
         );
 
+        // Ohne übergebene User-ID wird ein eigener Antrag erstellt
         UUID affectedUserId = request.getUserId() == null
                 ? currentUserId
                 : request.getUserId();
@@ -85,6 +94,7 @@ public class AbsenceService {
         boolean isOwnAbsence =
                 currentUserId.equals(affectedUserId);
 
+        // Nur eigene Abwesenheiten dürfen von Professoren erstellt werden
         if (!isOwnAbsence && !hasManagementRole(authentication)) {
 
             throw new AccessDeniedException(
@@ -92,16 +102,18 @@ public class AbsenceService {
             );
         }
 
-        // Synchronize current user with PostgreSQL
+        // Sicherstellen, dass der Ersteller lokal vorhanden ist
         User currentUser = userService.syncCurrentUser(
                 authentication.getToken()
         );
 
+        // Bei eigenen Anträgen dieselbe User-Entity wiederverwenden.
+        // Bei fremden Anträgen die betroffene Person laden
         User affectedUser = isOwnAbsence
                 ? currentUser
                 : userService.findById(affectedUserId);
 
-        // Check for overlapping absences
+        // Überlappende, nicht abgelehnte Abwesenheiten derselben Person verhindern
         if (absenceRepository.existsOverlap(
                 affectedUser,
                 request.getStartDate(),
@@ -112,11 +124,13 @@ public class AbsenceService {
             );
         }
 
-        // Determine initial status
+        // Eigene Anträge müssen genehmigt werden.
+        // Berechtigte fremde Einträge sind direkt genehmigt
         AbsenceStatus status = isOwnAbsence
                 ? AbsenceStatus.OPEN
                 : AbsenceStatus.APPROVED;
 
+        // Neue Entity mit Ersteller, betroffener Person und Status erzeugen
         Absence absence = new Absence(
                 affectedUser,
                 currentUser,
@@ -126,13 +140,14 @@ public class AbsenceService {
                 status
         );
 
+        // Änderungen sofort mit PostgreSQL synchronisieren, damit Datenbank-Constraints vor der DTO-Erzeugung geprüft werden
         Absence savedAbsence =
                 absenceRepository.saveAndFlush(absence);
 
         return absenceMapper.toDto(savedAbsence);
     }
 
-    // PUT: Update an existing absence
+    // PUT: Abwesenheit bearbeiten
     @Transactional
     public de.hs_esslingen.provacasy_backend.dto.Absence updateAbsence(
             Long id,
@@ -144,14 +159,13 @@ public class AbsenceService {
                 request.getEndDate()
         );
 
-        // Load the existing absence
+        // Vorhandenen Eintrag laden und Bearbeitungsberechtigung prüfen
         Absence absence = findAbsenceById(id);
 
-        // Check ownership, role and status
         validateModificationPermission(
                 absence, authentication);
 
-        // Check overlap, excluding the absence being updated
+        // Überlappende Abwesenheiten verhindern
         if (absenceRepository.existsOverlapExcluding(
                 absence.getUser(),
                 request.getStartDate(),
@@ -167,22 +181,22 @@ public class AbsenceService {
                 authentication.getToken()
         );
 
-        // Update editable fields only
+        // Nur die fachlich editierbaren Felder verändern
         absence.setStartDate(request.getStartDate());
         absence.setEndDate(request.getEndDate());
         absence.setTitle(request.getTitle());
 
-        // Record who modified the absence and when
+        // Ändernden Benutzer und Änderungszeitpunkt dokumentieren
         absence.markUpdated(currentUser);
 
-        // Hibernate automatically increments the version
+        // Änderungen sofort mit PostgreSQL synchronisieren, damit Datenbank-Constraints vor der DTO-Erzeugung geprüft werden
         Absence updatedAbsence =
                 absenceRepository.saveAndFlush(absence);
 
         return absenceMapper.toDto(updatedAbsence);
     }
 
-    // DELETE: Delete an existing absence
+    // DELETE: Abwesenheit löschen
     @Transactional
     public void deleteAbsence(
             Long id,
@@ -197,18 +211,16 @@ public class AbsenceService {
         boolean isOwnAbsence =
                 currentUserId.equals(absence.getUser().getId());
 
+        // Eigene Abwesenheiten dürfen nur gelöscht werden,solange sie nicht genehmigt wurden
         if (isOwnAbsence) {
 
-            // Own absences: open ones may be cancelled, rejected ones are
-            // deleted after the user has seen the rejection. Approved
-            // absences are no longer open, which is a state conflict (409).
             if (absence.getStatus() == AbsenceStatus.APPROVED) {
 
                 throw new ConflictException(
                         "Approved absences can no longer be deleted."
                 );
             }
-
+        // Fremde Abwesenheiten dürfen nur Managementrollen löschen
         } else if (!hasManagementRole(authentication)) {
 
             // Other users' absences: only secretariat and dean
@@ -217,10 +229,8 @@ public class AbsenceService {
             );
         }
 
-        // Delete the entity from PostgreSQL
+        // Löschoperation ausführen und Datenbankänderungen synchronisieren
         absenceRepository.delete(absence);
-
-        // Execute the deletion and check for concurrency conflicts
         absenceRepository.flush();
     }
     
@@ -360,7 +370,7 @@ public class AbsenceService {
         }
     }
 
-    // Check whether the user has a management role
+    // Prüft, ob der authentifizierte Benutzer eine der beiden Managementrollen besitzt
     private boolean hasManagementRole(
             JwtAuthenticationToken authentication) {
 
@@ -371,7 +381,8 @@ public class AbsenceService {
                         || authority.getAuthority().equals("ROLE_DEAN"));
     }
 
-    // Shared date validation
+    // Prüft einen inklusiven Datumsbereich.
+    // Gleiche Start- und Enddaten erlauben eintägige Abwesenheiten
     private void validateDateRange(LocalDate from, LocalDate to) {
 
         if (from == null || to == null) {

@@ -177,8 +177,9 @@
 						<configuration>
 							<inputSpec>${project.basedir}/src/main/resources/openapi/provacasy-api.yaml</inputSpec>
 							<generatorName>spring</generatorName>
-							<apiPackage>de.hs_esslingen.provacasy_backend.api</apiPackage>
-							<modelPackage>de.hs_esslingen.provacasy_backend.dto</modelPackage>
+							<apiPackage>de.hse.provacasy.api</apiPackage>
+							<modelPackage>de.hse.provacasy.dto</modelPackage>
+							<modelNameSuffix>DTO</modelNameSuffix>
 							<generateApiTests>false</generateApiTests>
 							<generateModelTests>false</generateModelTests>
 							<configOptions>
@@ -263,8 +264,8 @@
 				<configuration>
 					<excludes>
 						<!-- Aus OpenAPI generierter Code, wird nicht von uns getestet -->
-						<exclude>de/hs_esslingen/provacasy_backend/api/**</exclude>
-						<exclude>de/hs_esslingen/provacasy_backend/dto/**</exclude>
+						<exclude>de/hse/provacasy/api/**</exclude>
+						<exclude>de/hse/provacasy/dto/**</exclude>
 					</excludes>
 				</configuration>
 				<executions>

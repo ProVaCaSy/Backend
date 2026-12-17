@@ -31,16 +31,12 @@ Projekt im Studiengang Software Engineering (SWB 4), WS 26/27. Team: Osman Salla
 
 ## Projektstruktur
 
-Basispaket `de.hs_esslingen.provacasy_backend`:
+Basispaket `de.hse.provacasy`:
 
 | Paket | Inhalt |
 | --- | --- |
-| `controller` | REST-Endpunkte |
-| `service` | Fachlogik |
-| `repository` | Datenzugriff (Spring Data JPA) |
-| `model` | JPA-Entitäten und Enums |
-| `dto` | API-Objekte (generiert) |
-| `mapper` | Entität <-> DTO |
+| `absence`, `entitlement`, `holiday`, `statistics`, `user` | Fachpakete mit Controllern, Services und den zugehörigen Datenklassen, Repositories und Mappern |
+| `api`, `dto` | Aus OpenAPI generierte Schnittstellen und Java-Modelle mit dem Suffix `DTO` |
 | `exception` | Exceptions und Fehlerbehandlung |
 | `security` | Keycloak-Anbindung und Rollen |
 | `config` | Technische Konfiguration |
@@ -79,10 +75,18 @@ Das Datenbankschema legt Flyway beim Start an (`ddl-auto=validate`).
 ## Tests
 
 ```bash
-mvn verify
+./mvnw verify
 ```
 
-Repository- und Integrationstests brauchen eine PostgreSQL-Instanz, da das Schema PostgreSQL-spezifische Funktionen nutzt.
+Die Testpakete lassen sich einzeln ausführen.
+
+```bash
+./mvnw test -Dtest='**/unit/**/*Test.java'
+./mvnw test -Dtest='**/web/**/*Test.java'
+./mvnw test -Dtest='**/integration/**/*Test*.java'
+```
+
+Die Integrationstests benötigen Docker für die PostgreSQL-Testcontainer und für den Anwendungskontext eine konfigurierte PostgreSQL-Datenbank.
 
 ## Lizenz
 

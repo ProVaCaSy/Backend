@@ -31,7 +31,6 @@ import de.hse.provacasy.exception.ConflictException;
 import de.hse.provacasy.security.KeycloakJwtAuthenticationConverter;
 import de.hse.provacasy.security.SecurityConfig;
 
-// Web Test für die Entscheidungen des Dekanats: Wer darf, und welcher Statuscode kommt zurück.
 @WebMvcTest(AbsenceController.class)
 @Import({ SecurityConfig.class, KeycloakJwtAuthenticationConverter.class })
 class AbsenceDecisionControllerTest {
@@ -50,7 +49,7 @@ class AbsenceDecisionControllerTest {
     private JwtDecoder jwtDecoder;
 
     @Test
-    void deanShouldApproveAbsence() throws Exception {
+    void deanApproves() throws Exception {
         var dto = new AbsenceDTO();
         dto.setId(42L);
         dto.setStatus(AbsenceStatusDTO.APPROVED);
@@ -62,7 +61,7 @@ class AbsenceDecisionControllerTest {
     }
 
     @Test
-    void deanShouldRejectAbsence() throws Exception {
+    void deanRejects() throws Exception {
         var dto = new AbsenceDTO();
         dto.setId(42L);
         dto.setStatus(AbsenceStatusDTO.REJECTED);
@@ -74,7 +73,7 @@ class AbsenceDecisionControllerTest {
     }
 
     @Test
-    void deanShouldApproveAll() throws Exception {
+    void deanApprovesAll() throws Exception {
         when(absenceService.approveAllAbsences(any(JwtAuthenticationToken.class))).thenReturn(List.of());
 
         mockMvc.perform(post(APPROVE_ALL_URL).with(role("DEAN")))
@@ -91,14 +90,13 @@ class AbsenceDecisionControllerTest {
                 .andExpect(status().isConflict());
     }
 
-    // Nur das Dekanat entscheidet. Professor und Sekretariat bekommen 403.
     @ParameterizedTest
     @CsvSource({
         "PROFESSOR, " + APPROVE_URL, "SECRETARIAT, " + APPROVE_URL,
         "PROFESSOR, " + REJECT_URL, "SECRETARIAT, " + REJECT_URL,
         "PROFESSOR, " + APPROVE_ALL_URL, "SECRETARIAT, " + APPROVE_ALL_URL
     })
-    void onlyDeanShouldDecide(String role, String url) throws Exception {
+    void othersCannotDecide(String role, String url) throws Exception {
         mockMvc.perform(post(url).with(role(role)))
                 .andExpect(status().isForbidden());
 

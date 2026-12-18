@@ -19,7 +19,6 @@ import org.testcontainers.postgresql.PostgreSQLContainer;
 import de.hse.provacasy.user.User;
 import de.hse.provacasy.user.UserRepository;
 
-// Prüft die Suchabfrage searchFacultyMembers gegen ein echtes PostgreSQL (Aufbau wie AbsenceRepositoryTest).
 @DataJpaTest
 @AutoConfigureTestDatabase(replace = AutoConfigureTestDatabase.Replace.NONE)
 @Testcontainers
@@ -37,12 +36,11 @@ class UserRepositoryTest {
         save("Klaus", "Jost", true);
         save("Anna", "Becker", true);
         save("Jonas", "Weber", true);
-        // Kein Mitglied der Fakultät (zum Beispiel Studierende): darf nie gefunden werden
         save("Josef", "Student", false);
     }
 
     @Test
-    void searchShouldIgnoreUpperAndLowerCase() {
+    void searchIgnoresCase() {
         List<User> result = userRepository.searchFacultyMembers("JOST");
 
         assertEquals(1, result.size());
@@ -50,15 +48,15 @@ class UserRepositoryTest {
     }
 
     @Test
-    void searchShouldFindPartOfFirstOrLastName() {
-        // "jo" steckt in "Jost" (Nachname) und in "Jonas" (Vorname), sortiert nach Nachname
+    void searchFindsPartOfName() {
+        // "jo" steckt in "Jost" (Nachname) und in "Jonas" (Vorname).
         List<User> result = userRepository.searchFacultyMembers("jo");
 
         assertEquals(List.of("Jost", "Weber"), result.stream().map(User::getLastName).toList());
     }
 
     @Test
-    void searchShouldFindFullName() {
+    void searchFindsFullName() {
         List<User> result = userRepository.searchFacultyMembers("anna beck");
 
         assertEquals(1, result.size());
@@ -66,13 +64,12 @@ class UserRepositoryTest {
     }
 
     @Test
-    void searchShouldNotFindUsersOutsideTheFaculty() {
+    void searchSkipsNonFaculty() {
         assertTrue(userRepository.searchFacultyMembers("Student").isEmpty());
     }
 
     private void save(String firstName, String lastName, boolean facultyMember) {
-        User user = new User(UUID.randomUUID(), firstName, lastName,
-                firstName.toLowerCase() + "@example.com");
+        User user = new User(UUID.randomUUID(), firstName, lastName, firstName.toLowerCase() + "@example.com");
         user.setFacultyMember(facultyMember);
         userRepository.saveAndFlush(user);
     }

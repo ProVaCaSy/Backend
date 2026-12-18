@@ -31,12 +31,7 @@ import de.hse.provacasy.user.UserController;
 import de.hse.provacasy.user.UserMapper;
 import de.hse.provacasy.user.UserService;
 
-// Web Test für GET /api/users?search=: Nur der Controller mit Spring Security, der Service ist ein Mock.
-// Geprüft wird, wer suchen darf und wie die Antwort als JSON aussieht.
-@WebMvcTest(
-    value = UserController.class,
-    properties = "app.cors.allowed-origins=http://localhost:5173"
-)
+@WebMvcTest(value = UserController.class, properties = "app.cors.allowed-origins=http://localhost:5173")
 @Import({ SecurityConfig.class, KeycloakJwtAuthenticationConverter.class })
 class UserSearchControllerTest {
 
@@ -56,7 +51,7 @@ class UserSearchControllerTest {
 
     @ParameterizedTest
     @ValueSource(strings = { "SECRETARIAT", "DEAN" })
-    void managementShouldFindUsers(String role) throws Exception {
+    void secretariatAndDeanSearch(String role) throws Exception {
         User entity = new User(UUID.randomUUID(), "Klaus", "Jost", "jost@example.com");
         var dto = new UserDTO();
         dto.setId(entity.getId());
@@ -78,7 +73,7 @@ class UserSearchControllerTest {
     }
 
     @Test
-    void professorShouldNotSearchUsers() throws Exception {
+    void professorGets403() throws Exception {
         mockMvc.perform(get(SEARCH_URL).param("search", "jo")
                         .with(jwt().authorities(new SimpleGrantedAuthority("ROLE_PROFESSOR"))))
                 .andExpect(status().isForbidden());
@@ -95,7 +90,7 @@ class UserSearchControllerTest {
     }
 
     @Test
-    void emptyResultShouldBeEmptyList() throws Exception {
+    void noMatchReturnsEmptyList() throws Exception {
         when(userService.searchFacultyMembers(any())).thenReturn(List.of());
 
         mockMvc.perform(get(SEARCH_URL).param("search", "xyz")

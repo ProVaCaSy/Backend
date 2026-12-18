@@ -34,8 +34,6 @@ import de.hse.provacasy.exception.ResourceNotFoundException;
 import de.hse.provacasy.user.User;
 import de.hse.provacasy.user.UserService;
 
-// Unit Test für Genehmigen und Ablehnen (POST /absences/{id}/approve, /reject, /approve-all).
-// Ohne Spring: Repository, Mapper und UserService sind Mocks.
 class AbsenceDecisionServiceTest {
 
     private static final Long ABSENCE_ID = 42L;
@@ -49,7 +47,7 @@ class AbsenceDecisionServiceTest {
     private final User professor = new User(UUID.randomUUID(), "Paul", "Albrecht", "prof@example.com");
 
     @Test
-    void approveShouldSetStatusAndRememberTheDean() {
+    void approveSetsStatusAndDean() {
         Absence absence = existing(AbsenceStatus.OPEN);
         var dto = new AbsenceDTO();
         var auth = deanAuthentication();
@@ -62,14 +60,12 @@ class AbsenceDecisionServiceTest {
 
         assertSame(dto, result);
         assertEquals(AbsenceStatus.APPROVED, absence.getStatus());
-        // Wer entschieden hat, steht in updated_from (für die Nachvollziehbarkeit)
         assertSame(dean, absence.getUpdatedFrom());
     }
 
-    // Ein Antrag, der nicht mehr offen ist, kann nicht erneut genehmigt werden (409)
     @ParameterizedTest
     @EnumSource(value = AbsenceStatus.class, names = { "APPROVED", "REJECTED" })
-    void approveShouldRejectAbsenceThatIsNotOpen(AbsenceStatus status) {
+    void approveOnlyOpen(AbsenceStatus status) {
         when(repository.findById(ABSENCE_ID)).thenReturn(Optional.of(existing(status)));
         var auth = deanAuthentication();
 
@@ -79,10 +75,9 @@ class AbsenceDecisionServiceTest {
         verifyNoInteractions(userService, mapper);
     }
 
-    // Offene und nachträglich auch genehmigte Einträge können abgelehnt werden
     @ParameterizedTest
     @EnumSource(value = AbsenceStatus.class, names = { "OPEN", "APPROVED" })
-    void rejectShouldSetStatusRejected(AbsenceStatus status) {
+    void rejectOpenOrApproved(AbsenceStatus status) {
         Absence absence = existing(status);
         var auth = deanAuthentication();
         when(repository.findById(ABSENCE_ID)).thenReturn(Optional.of(absence));
@@ -97,7 +92,7 @@ class AbsenceDecisionServiceTest {
     }
 
     @Test
-    void rejectShouldNotRejectTwice() {
+    void rejectTwiceFails() {
         when(repository.findById(ABSENCE_ID)).thenReturn(Optional.of(existing(AbsenceStatus.REJECTED)));
         var auth = deanAuthentication();
 
@@ -116,7 +111,7 @@ class AbsenceDecisionServiceTest {
     }
 
     @Test
-    void approveAllShouldApproveEveryOpenAbsence() {
+    void approveAllApprovesOpen() {
         Absence first = existing(AbsenceStatus.OPEN);
         Absence second = existing(AbsenceStatus.OPEN);
         List<Absence> open = List.of(first, second);
@@ -134,7 +129,7 @@ class AbsenceDecisionServiceTest {
     }
 
     @Test
-    void approveAllWithoutOpenAbsencesShouldChangeNothing() {
+    void approveAllWithoutOpen() {
         when(repository.findByStatusOrderByStartDateAsc(AbsenceStatus.OPEN)).thenReturn(List.of());
         var auth = deanAuthentication();
 

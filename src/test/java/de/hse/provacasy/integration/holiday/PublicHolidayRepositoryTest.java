@@ -20,8 +20,6 @@ import org.testcontainers.postgresql.PostgreSQLContainer;
 import de.hse.provacasy.holiday.PublicHoliday;
 import de.hse.provacasy.holiday.PublicHolidayRepository;
 
-// Aufbau wie AbsenceRepositoryTest: echtes PostgreSQL aus Testcontainers, Schema von Flyway,
-// jeder Test in einer eigenen Transaktion, die am Ende zurückgerollt wird.
 @DataJpaTest
 @AutoConfigureTestDatabase(replace = AutoConfigureTestDatabase.Replace.NONE)
 @Testcontainers
@@ -34,7 +32,7 @@ class PublicHolidayRepositoryTest {
     @Autowired
     private PublicHolidayRepository holidayRepository;
 
-    // Vor jedem Test ein paar Feiertage aus 2026 speichern, absichtlich nicht sortiert.
+    // Absichtlich unsortiert gespeichert.
     @BeforeEach
     void setUp() {
         holidayRepository.saveAndFlush(new PublicHoliday(LocalDate.of(2026, 12, 25), "1. Weihnachtstag"));
@@ -43,7 +41,7 @@ class PublicHolidayRepositoryTest {
     }
 
     @Test
-    void holidaysOfYearShouldBeFoundSortedByDate() {
+    void findsYearSortedByDate() {
         List<PublicHoliday> result = holidayRepository.findByHolidayDateBetweenOrderByHolidayDate(
                 LocalDate.of(2026, 1, 1), LocalDate.of(2026, 12, 31));
 
@@ -53,8 +51,7 @@ class PublicHolidayRepositoryTest {
     }
 
     @Test
-    void bothBoundariesShouldBeIncluded() {
-        // "Between" schließt beide Grenzen ein: 24.12. und 25.12. sind genau die Grenzen
+    void includesBothBoundaries() {
         List<PublicHoliday> result = holidayRepository.findByHolidayDateBetweenOrderByHolidayDate(
                 LocalDate.of(2026, 12, 24), LocalDate.of(2026, 12, 25));
 
@@ -62,8 +59,7 @@ class PublicHolidayRepositoryTest {
     }
 
     @Test
-    void existsShouldTellIfYearIsAlreadyStored() {
-        // So erkennt der Service später, ob er die Feiertags API für ein Jahr fragen muss
+    void existsForStoredYear() {
         assertTrue(holidayRepository.existsByHolidayDateBetween(
                 LocalDate.of(2026, 1, 1), LocalDate.of(2026, 12, 31)));
         assertFalse(holidayRepository.existsByHolidayDateBetween(

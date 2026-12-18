@@ -25,8 +25,6 @@ import de.hse.provacasy.entitlement.VacationEntitlementId;
 import de.hse.provacasy.entitlement.VacationEntitlementRepository;
 import de.hse.provacasy.user.User;
 
-// Aufbau wie AbsenceRepositoryTest: echtes PostgreSQL aus Testcontainers, Schema von Flyway,
-// jeder Test in einer eigenen Transaktion, die am Ende zurückgerollt wird.
 @DataJpaTest
 @AutoConfigureTestDatabase(replace = AutoConfigureTestDatabase.Replace.NONE)
 @Testcontainers
@@ -50,11 +48,10 @@ class VacationEntitlementRepositoryTest {
     }
 
     @Test
-    void entitlementShouldBeFoundByCompositeKey() {
+    void findsByCompositeKey() {
         save(prof, 2026, 30);
         entityManager.clear();
 
-        // Der Schlüssel besteht aus zwei Teilen, deshalb sucht man mit einem Schlüsselobjekt
         Optional<VacationEntitlement> loaded =
                 entitlementRepository.findById(new VacationEntitlementId(prof.getId(), (short) 2026));
 
@@ -64,11 +61,10 @@ class VacationEntitlementRepositoryTest {
     }
 
     @Test
-    void latestEntitlementBeforeYearShouldBeFound() {
+    void findsLatestBeforeYear() {
         save(prof, 2024, 30);
         save(prof, 2025, 28);
 
-        // Für 2027 gibt es noch keinen Eintrag, übernommen wird der jüngste davor (2025)
         Optional<VacationEntitlement> latest = entitlementRepository.findLatestBefore(prof.getId(), (short) 2027);
 
         assertTrue(latest.isPresent());
@@ -77,25 +73,23 @@ class VacationEntitlementRepositoryTest {
     }
 
     @Test
-    void sameYearShouldNotCountAsEarlierYear() {
+    void latestBeforeSkipsSameYear() {
         save(prof, 2026, 32);
 
-        // "vor 2026" heißt streng kleiner, der Eintrag von 2026 selbst zählt nicht
         assertTrue(entitlementRepository.findLatestBefore(prof.getId(), (short) 2026).isEmpty());
     }
 
     @Test
-    void entitlementOfAnotherUserShouldNotBeUsed() {
+    void latestBeforeSkipsOtherUser() {
         User colleague = entityManager.persist(
                 new User(UUID.randomUUID(), "Erika", "Musterfrau", "erika@example.com"));
         save(colleague, 2025, 35);
 
-        // Ohne eigenen Eintrag kommt nichts zurück, der Service nimmt dann die Standard 30 Tage
         assertTrue(entitlementRepository.findLatestBefore(prof.getId(), (short) 2026).isEmpty());
     }
 
     @Test
-    void allEntitlementsOfOneYearShouldBeFound() {
+    void findsAllOfYear() {
         User colleague = entityManager.persist(
                 new User(UUID.randomUUID(), "Erika", "Musterfrau", "erika@example.com"));
         save(prof, 2026, 30);
@@ -108,15 +102,12 @@ class VacationEntitlementRepositoryTest {
     }
 
     @Test
-    void negativeDaysShouldBeRejectedByDatabase() {
-        // Constraint vacation_entitlement_days_check (days >= 0) in V1__init.sql
+    void rejectsNegativeDays() {
         VacationEntitlement invalid = new VacationEntitlement(prof, (short) 2026, (short) -1);
 
-        assertThrows(DataIntegrityViolationException.class,
-                () -> entitlementRepository.saveAndFlush(invalid));
+        assertThrows(DataIntegrityViolationException.class, () -> entitlementRepository.saveAndFlush(invalid));
     }
 
-    /** Speichert einen Urlaubsanspruch und schickt ihn sofort an die Datenbank. */
     private void save(User user, int year, int days) {
         entitlementRepository.save(new VacationEntitlement(user, (short) year, (short) days));
         entityManager.flush();

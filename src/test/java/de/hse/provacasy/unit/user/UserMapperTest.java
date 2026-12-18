@@ -12,13 +12,12 @@ import de.hse.provacasy.dto.RoleDTO;
 import de.hse.provacasy.user.User;
 import de.hse.provacasy.user.UserMapper;
 
-// Aufbau wie PublicHolidayMapperTest: Unit Test ohne Spring und ohne Datenbank.
 class UserMapperTest {
 
     private final UserMapper mapper = Mappers.getMapper(UserMapper.class);
 
     @Test
-    void userAndRoleShouldBeMapped() {
+    void mapsUserAndRole() {
         UUID id = UUID.randomUUID();
         User user = new User(id, "Max", "Mustermann", "max@example.com");
 
@@ -31,10 +30,8 @@ class UserMapperTest {
         assertEquals(RoleDTO.PROFESSOR, dto.getRole());
     }
 
-    // Studierende oder Nutzer ohne passende Gruppe haben keine Rolle (null).
-    // Das Frontend zeigt dann die Landing Page.
     @Test
-    void userWithoutRoleShouldHaveNoRole() {
+    void mapsMissingRole() {
         User user = new User(UUID.randomUUID(), "Lisa", "Studentin", "lisa@example.com");
 
         var dto = mapper.toDto(user, null);

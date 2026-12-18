@@ -195,8 +195,8 @@ Die folgenden Punkte müssen für eine endgültig verbindliche API **gemeinsam e
 
 Das Backend-Projekt besitzt bereits den `openapi-generator-maven-plugin` in `pom.xml`. Bei einem Maven-Build kann er aus dieser YAML Spring-Interfaces und DTOs generieren, unter anderem in den Paketnamen:
 
-- `de.hs_esslingen.provacasy_backend.api`
-- `de.hs_esslingen.provacasy_backend.dto`
+- `de.hse.provacasy.api`
+- `de.hse.provacasy.dto` (Java-Modelle mit Suffix `DTO`, etwa `PublicHolidayDTO`)
 
 Die konkrete Generierung hängt von den bereits vorhandenen Plugin-Optionen ab (u. a. `interfaceOnly`, `useSpringBoot4`, `useBeanValidation`, `useTags`, `openApiNullable`)
 

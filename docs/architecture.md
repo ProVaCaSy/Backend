@@ -18,10 +18,10 @@ Die Schichten trennen wir innerhalb der Klassen, die Pakete gliedern wir aber na
 
 ## Paketübersicht
 
-Basispaket: `de.hs_esslingen.provacasy_backend`
+Basispaket: `de.hse.provacasy`
 
 ```
-src/main/java/de/hs_esslingen/provacasy_backend/
+src/main/java/de/hse/provacasy/
 ├── absence/       Abwesenheiten: Entität, Status, Repository, Mapper, später Service und Controller
 ├── entitlement/   Urlaubsanspruch pro Person und Jahr (mit zusammengesetztem Schlüssel)
 ├── holiday/       Feiertage Baden-Württemberg, später Feiertags-Client und WorkingDayCalculator
@@ -49,7 +49,7 @@ src/main/java/de/hs_esslingen/provacasy_backend/
 | `security` | Token prüfen, Gruppen in Rollen übersetzen, CORS | `SecurityConfig`, `KeycloakJwtAuthenticationConverter` |
 | `config` | `@Configuration`-Klassen ohne Fachlogik | `CacheConfig`, `MailConfig` (geplant) |
 | `exception` | Fehler und einheitliche Fehlerantworten | `AbsenceOverlapException`, `ResourceNotFoundException`, `GlobalExceptionHandler` (geplant) |
-| `api`, `dto` | Vertrag der API, generiert | `UsersApi`, `AbsenceCreateRequest`, `Absence` |
+| `api`, `dto` | Vertrag der API, generiert | `UsersApi`, `AbsenceCreateRequestDTO`, `AbsenceDTO` |
 
 Die geplanten Klassennamen folgen dem Entwurf aus der Dokumentation und können sich während der Umsetzung noch ändern.
 
@@ -87,16 +87,14 @@ XyzController  ->  XyzService  ->  XyzRepository  ->  Entität
 
 Ablauf von `POST /api/absences` (siehe Sequenzdiagramm in der Dokumentation, Abschnitt 5.3.2):
 
-1. Der Client sendet einen `AbsenceCreateRequest` (DTO).
+1. Der Client sendet einen `AbsenceCreateRequestDTO` (DTO).
 2. Spring prüft den Token (`security`) und der Controller prüft die Rolle (`@PreAuthorize`) und die Eingabe (`@Valid`).
 3. `AbsenceController` ruft `AbsenceService.create(...)` auf.
 4. `AbsenceService` prüft, dass ein Professor nur für sich einträgt, und fragt über `AbsenceRepository.existsOverlap(...)` nach überlappenden Einträgen (abgelehnte zählen nicht).
 5. Bei einer Doppelbuchung wirft der Service eine `AbsenceOverlapException`. Der `GlobalExceptionHandler` antwortet mit HTTP 409. Dasselbe gilt, wenn der Constraint der Datenbank bei parallelen Anfragen auslöst (Spring meldet dann eine `DataIntegrityViolationException`).
 6. Sonst zählt der `WorkingDayCalculator` die Urlaubstage ohne Wochenenden und Feiertage (Feiertage aus dem `PublicHolidayService`). Eine Überplanung blockiert nicht, sie wird nur in der Statistik markiert.
-7. Der Service speichert die Entität `Absence` (Professor für sich selbst: Status `OPEN`, Sekretariat oder Dekanat für andere: `APPROVED`), wandelt sie mit dem `AbsenceMapper` in das DTO `Absence` um und löst die Mail mit ICS-Datei und Deeplink aus.
+7. Der Service speichert die Entität `Absence` (Professor für sich selbst: Status `OPEN`, Sekretariat oder Dekanat für andere: `APPROVED`), wandelt sie mit dem `AbsenceMapper` in das DTO `AbsenceDTO` um und löst die Mail mit ICS-Datei und Deeplink aus.
 8. Der Controller liefert das DTO mit HTTP 201 zurück.
-
-Entität und DTO heißen beide `Absence` (siehe Namenskonventionen). Im Code steht deshalb eine der beiden mit vollem Paketnamen, zum Beispiel `de.hs_esslingen.provacasy_backend.dto.Absence`.
 
 ## Wohin gehört eine neue Klasse?
 
@@ -123,12 +121,12 @@ Wir legen bewusst kein Paket `util` an. Hilfsklassen landen sonst schnell als Sa
 
 - Controller: `<Fachbegriff>Controller`, Service: `<Fachbegriff>Service`, Repository: `<Entität>Repository`, Mapper: `<Entität>Mapper`.
 - Entitäten heißen im Singular (`Absence`, nicht `Absences`).
-- Request-DTOs enden auf `Request` (`AbsenceCreateRequest`). Antworten heißen wie die Ressource (`Absence`, `User`) und damit genauso wie die Entität. Im Code steht deshalb eine der beiden mit vollem Paketnamen.
+- Der OpenAPI-Generator ergänzt das Suffix `DTO` im Java-Code. So lassen sich etwa `VacationEntitlement` und `VacationEntitlementDTO` direkt importieren. Die Schemanamen der API bleiben unverändert.
 - Bezeichner im Code sind Englisch. Kommentare und Dokumentation sind Deutsch.
 
 ## Tests
 
-Die Tests liegen unter `src/test/java` in denselben Paketen wie der Code, den sie prüfen (zum Beispiel `absence/AbsenceRepositoryTest`).
+Unter `src/test/java/de/hse/provacasy` trennt die erste Ebene die Testarten. `unit` enthält isolierte Tests, `web` prüft die HTTP-Schicht mit MockMvc und `integration` prüft das Zusammenspiel mit PostgreSQL. Darunter folgt jeweils das Fachpaket.
 
 | Testart | Werkzeug | Beispiele |
 | --- | --- | --- |
@@ -136,7 +134,7 @@ Die Tests liegen unter `src/test/java` in denselben Paketen wie der Code, den si
 | Service | Unit-Test ohne Spring, Mockito für Repositories | `UserServiceTest` |
 | Repository | `@DataJpaTest` gegen PostgreSQL aus Testcontainers | `AbsenceRepositoryTest`, `VacationEntitlementRepositoryTest`, `PublicHolidayRepositoryTest` |
 | Security | Rollen-Mapping und geschützte Endpunkte | `KeycloakJwtAuthenticationConverterTest`, `SecurityConfigTest` |
-| Controller | `@WebMvcTest` mit Mock-Service und Security-Test | (geplant) |
+| Controller | `@WebMvcTest` mit Mock-Service und Security-Test | `AbsenceControllerTest` |
 | gesamter Ablauf | `@SpringBootTest` gegen PostgreSQL | `ProvacasyBackendApplicationTests` |
 
 Das Datenbankschema nutzt PostgreSQL-Funktionen (Enum-Typ, `btree_gist`, Ausschluss-Constraint gegen Überschneidungen). Eine H2-Datenbank kann die Migration nicht ausführen. Die Repository-Tests starten deshalb mit Testcontainers einen eigenen `postgres:17` Container, Flyway spielt das echte Schema ein. Sie brauchen nur Docker, nicht die Dev-Datenbank, und laufen genauso in der CI. Der `AbsenceRepositoryTest` hat so einen Fehler gefunden: Eine Enum-Konstante direkt in JPQL schreibt Hibernate mit dem Java-Klassennamen als PostgreSQL-Typ (`absencestatus` statt `absence_status`). Deshalb wird der Status in den Abfragen als Parameter übergeben.

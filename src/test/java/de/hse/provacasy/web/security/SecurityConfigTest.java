@@ -49,13 +49,13 @@ class SecurityConfigTest {
     private JwtDecoder jwtDecoder;
 
     @Test
-    void withoutTokenShouldReturn401() throws Exception {
+    void withoutTokenGets401() throws Exception {
         mockMvc.perform(get("/api/users/me"))
                 .andExpect(status().isUnauthorized());
     }
 
     @Test
-    void studentShouldNotAccessProtectedEndpoint() throws Exception {
+    void studentGets403() throws Exception {
         mockMvc.perform(get("/api/absences")
                 .with(jwt().authorities()))
                 .andExpect(status().isForbidden())
@@ -69,7 +69,7 @@ class SecurityConfigTest {
     }
 
     @Test
-    void configuredOriginShouldBeAllowed() throws Exception {
+    void allowsConfiguredOrigin() throws Exception {
         mockMvc.perform(options("/api/users/me")
                 .header(HttpHeaders.ORIGIN,
                         "https://provacasy.hs-esslingen.com")
@@ -83,7 +83,7 @@ class SecurityConfigTest {
     }
 
     @Test
-    void unknownOriginShouldBeRejected() throws Exception {
+    void rejectsUnknownOrigin() throws Exception {
         mockMvc.perform(options("/api/users/me")
                 .header(HttpHeaders.ORIGIN, "https://example.com")
                 .header(HttpHeaders.ACCESS_CONTROL_REQUEST_METHOD, "GET"))
@@ -93,7 +93,7 @@ class SecurityConfigTest {
     }
 
     @Test
-    void defaultOriginShouldBeRejectedWhenOverridden() throws Exception {
+    void rejectsDefaultWhenOverridden() throws Exception {
         mockMvc.perform(options("/api/users/me")
                 .header(HttpHeaders.ORIGIN, "http://localhost:5173")
                 .header(HttpHeaders.ACCESS_CONTROL_REQUEST_METHOD, "GET"))

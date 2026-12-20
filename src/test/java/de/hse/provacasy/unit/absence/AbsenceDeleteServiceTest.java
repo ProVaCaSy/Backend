@@ -66,7 +66,7 @@ class AbsenceDeleteServiceTest {
     @ValueSource(strings = {
         "PROFESSOR", "SECRETARIAT", "DEAN"
     })
-    void shouldDeleteOwnOpenAbsence(String role) {
+    void deletesOwnOpen(String role) {
 
         Absence absence = existingAbsence(
                 currentUser, AbsenceStatus.OPEN);
@@ -84,7 +84,7 @@ class AbsenceDeleteServiceTest {
     }
 
     @Test
-    void shouldRejectProfessorDeletingOtherUsersAbsence() {
+    void professorCannotDeleteOthers() {
 
         Absence absence = existingAbsence(
                 otherUser, AbsenceStatus.OPEN);
@@ -112,7 +112,7 @@ class AbsenceDeleteServiceTest {
         "SECRETARIAT, OPEN", "SECRETARIAT, APPROVED", "SECRETARIAT, REJECTED",
         "DEAN, OPEN", "DEAN, APPROVED", "DEAN, REJECTED"
     })
-    void shouldLetManagementDeleteOtherUsersAbsence(
+    void secretariatAndDeanDeleteOthers(
             String role, AbsenceStatus status) {
 
         Absence absence = existingAbsence(otherUser, status);
@@ -131,7 +131,7 @@ class AbsenceDeleteServiceTest {
     @ValueSource(strings = {
         "PROFESSOR", "SECRETARIAT", "DEAN"
     })
-    void shouldRejectDeletingOwnApprovedAbsence(String role) {
+    void ownApprovedNotDeletable(String role) {
 
         Absence absence = existingAbsence(
                 currentUser, AbsenceStatus.APPROVED);
@@ -156,7 +156,7 @@ class AbsenceDeleteServiceTest {
 
     // Abgelehnte Einträge löscht die betroffene Person, nachdem sie die Ablehnung gesehen hat
     @Test
-    void shouldDeleteOwnRejectedAbsence() {
+    void deletesOwnRejected() {
 
         Absence absence = existingAbsence(
                 currentUser, AbsenceStatus.REJECTED);
@@ -171,7 +171,7 @@ class AbsenceDeleteServiceTest {
     }
 
     @Test
-    void shouldRejectDeletingUnknownAbsence() {
+    void unknownAbsenceNotFound() {
 
         when(repository.findById(ABSENCE_ID))
                 .thenReturn(Optional.empty());

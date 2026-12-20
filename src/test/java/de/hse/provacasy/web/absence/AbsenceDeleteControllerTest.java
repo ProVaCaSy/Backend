@@ -50,7 +50,7 @@ class AbsenceDeleteControllerTest {
     @ValueSource(strings = {
         "PROFESSOR", "SECRETARIAT", "DEAN"
     })
-    void shouldDeleteAbsence(String role) throws Exception {
+    void deletes(String role) throws Exception {
 
         mockMvc.perform(delete("/api/absences/42")
                 .with(jwt().authorities(
@@ -64,7 +64,7 @@ class AbsenceDeleteControllerTest {
     }
 
     @Test
-    void shouldReturnForbiddenForInsufficientPermission()
+    void noPermissionGets403()
             throws Exception {
 
         doThrow(new AccessDeniedException(
@@ -84,7 +84,7 @@ class AbsenceDeleteControllerTest {
     }
 
     @Test
-    void shouldReturnNotFoundForUnknownAbsence()
+    void unknownGets404()
             throws Exception {
 
         doThrow(new ResourceNotFoundException(
@@ -102,7 +102,7 @@ class AbsenceDeleteControllerTest {
     }
 
     @Test
-    void shouldReturnConflictForConcurrentModification()
+    void concurrentChangeGets409()
             throws Exception {
 
         doThrow(new OptimisticLockingFailureException(
@@ -120,7 +120,7 @@ class AbsenceDeleteControllerTest {
     }
 
     @Test
-    void shouldRejectUnauthenticatedRequest() throws Exception {
+    void withoutTokenGets401() throws Exception {
 
         mockMvc.perform(delete("/api/absences/42"))
                 .andExpect(status().isUnauthorized());
@@ -129,7 +129,7 @@ class AbsenceDeleteControllerTest {
     }
 
     @Test
-    void shouldRejectStudent() throws Exception {
+    void studentGets403() throws Exception {
 
         mockMvc.perform(delete("/api/absences/42")
                 .with(jwt().authorities(

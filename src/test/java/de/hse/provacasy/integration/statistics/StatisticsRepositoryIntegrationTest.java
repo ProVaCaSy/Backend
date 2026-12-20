@@ -33,12 +33,12 @@ class StatisticsRepositoryIntegrationTest {
     @Autowired AbsenceRepository absences;
 
     @Test
-    void filtersFacultyMembersAndFindsOnlyOverlappingAbsencesOfRequestedUser() {
+    void findsFacultyAndUserAbsences() {
         User professor = user("Professor", true);
         User other = user("Other", true);
         User student = user("Student", false);
-        assertEquals(2, users.findByFacultyMemberTrueOrderByLastNameAscFirstNameAscIdAsc().size());
-        assertTrue(users.findByFacultyMemberTrueOrderByLastNameAscFirstNameAscIdAsc().stream()
+        assertEquals(2, users.findFacultyMembers().size());
+        assertTrue(users.findFacultyMembers().stream()
                 .noneMatch(u -> u.getId().equals(student.getId())));
 
         LocalDate from = LocalDate.of(2026, 1, 1);

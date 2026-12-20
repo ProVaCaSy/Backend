@@ -58,7 +58,7 @@ class AbsenceCreateControllerTest {
     @ValueSource(strings = {
         "PROFESSOR", "SECRETARIAT", "DEAN"
     })
-    void shouldCreateAbsence(String role) throws Exception {
+    void creates(String role) throws Exception {
 
         var dto = new AbsenceDTO();
 
@@ -87,7 +87,7 @@ class AbsenceCreateControllerTest {
     }
 
     @Test
-    void shouldReturnConflictForOverlappingAbsence()
+    void overlapGets409()
             throws Exception {
 
         when(absenceService.createAbsence(
@@ -109,7 +109,7 @@ class AbsenceCreateControllerTest {
     }
 
     @Test
-    void shouldReturnForbiddenForInsufficientPermission()
+    void noPermissionGets403()
             throws Exception {
 
         when(absenceService.createAbsence(
@@ -129,7 +129,7 @@ class AbsenceCreateControllerTest {
     }
 
     @Test
-    void shouldRejectMissingRequiredDates() throws Exception {
+    void missingDatesGets400() throws Exception {
 
         String request = """
                 {
@@ -148,7 +148,7 @@ class AbsenceCreateControllerTest {
     }
 
     @Test
-    void shouldRejectInvalidDateRange() throws Exception {
+    void invalidRangeGets400() throws Exception {
 
         String request = """
                 {
@@ -175,7 +175,7 @@ class AbsenceCreateControllerTest {
     }
 
     @Test
-    void shouldRejectUnauthenticatedRequest() throws Exception {
+    void withoutTokenGets401() throws Exception {
 
         mockMvc.perform(post("/api/absences")
                 .contentType(MediaType.APPLICATION_JSON)
@@ -186,7 +186,7 @@ class AbsenceCreateControllerTest {
     }
 
     @Test
-    void shouldRejectStudent() throws Exception {
+    void studentGets403() throws Exception {
 
         mockMvc.perform(post("/api/absences")
                 .contentType(MediaType.APPLICATION_JSON)

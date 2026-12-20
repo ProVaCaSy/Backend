@@ -102,7 +102,7 @@ class AbsenceDecisionServiceTest {
     }
 
     @Test
-    void decisionOnUnknownAbsenceShouldReturn404() {
+    void unknownAbsenceNotFound() {
         when(repository.findById(ABSENCE_ID)).thenReturn(Optional.empty());
         var auth = deanAuthentication();
 

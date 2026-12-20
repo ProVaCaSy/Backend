@@ -42,22 +42,22 @@ class KeycloakJwtAuthenticationConverterTest {
     }
 
     @Test
-    void professorShouldHaveProfessorRole() {
+    void professorsGetProfessor() {
         assertRole("professors", "ROLE_PROFESSOR");
     }
 
     @Test
-    void staffShouldHaveSecretariatRole() {
+    void staffGetsSecretariat() {
         assertRole("staff", "ROLE_SECRETARIAT");
     }
 
     @Test
-    void dekanatShouldHaveDeanRole() {
+    void dekanatGetsDean() {
         assertRole("dekanat", "ROLE_DEAN");
     }
 
     @Test
-    void studentShouldNotHaveEmployeeRoles() {
+    void studentGetsNoRole() {
         Jwt jwt = createJwt("students");
 
         AbstractAuthenticationToken authentication =
@@ -70,7 +70,7 @@ class KeycloakJwtAuthenticationConverterTest {
     }
 
     @Test
-    void jwtWithoutGroupsShouldNotHaveEmployeeRoles() {
+    void noGroupsNoRole() {
         Instant now = Instant.now();
 
         Jwt jwt = Jwt.withTokenValue("test-token")

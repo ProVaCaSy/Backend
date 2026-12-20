@@ -53,7 +53,7 @@ class AbsenceControllerTest {
     @ValueSource(strings = {
         "PROFESSOR", "SECRETARIAT", "DEAN"
     })
-    void shouldAllowAllApplicationRoles(String role)
+    void allowsAllRoles(String role)
             throws Exception {
 
         var dto = new AbsenceDTO();
@@ -73,7 +73,7 @@ class AbsenceControllerTest {
     }
 
     @Test
-    void shouldFilterByStatus() throws Exception {
+    void filtersByStatus() throws Exception {
 
         var status = AbsenceStatusDTO.OPEN;
 
@@ -92,7 +92,7 @@ class AbsenceControllerTest {
     }
 
     @Test
-    void shouldRejectInvalidDateRange() throws Exception {
+    void invalidRangeGets400() throws Exception {
 
         when(absenceService.listAbsences(to, from, null))
                 .thenThrow(new InvalidRequestException(
@@ -110,7 +110,7 @@ class AbsenceControllerTest {
     }
 
     @Test
-    void shouldRejectMissingParameter() throws Exception {
+    void missingParameterGets400() throws Exception {
 
         mockMvc.perform(get("/api/absences")
                 .param("from", from.toString())
@@ -122,7 +122,7 @@ class AbsenceControllerTest {
     }
 
     @Test
-    void shouldRejectUnauthenticatedRequest() throws Exception {
+    void withoutTokenGets401() throws Exception {
 
         mockMvc.perform(get("/api/absences")
                 .param("from", from.toString())
@@ -133,7 +133,7 @@ class AbsenceControllerTest {
     }
 
     @Test
-    void shouldRejectStudent() throws Exception {
+    void studentGets403() throws Exception {
 
         mockMvc.perform(get("/api/absences")
                 .param("from", from.toString())

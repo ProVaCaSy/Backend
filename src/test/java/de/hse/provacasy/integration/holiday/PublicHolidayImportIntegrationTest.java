@@ -49,7 +49,7 @@ class PublicHolidayImportIntegrationTest {
     }
 
     @Test
-    void shouldReplacePartialImportAndReuseCompleteYearFromDatabase() {
+    void replacesPartialImport() {
         LocalDate from = LocalDate.of(2026, 1, 1);
         LocalDate to = LocalDate.of(2026, 12, 31);
         repository.saveAndFlush(new PublicHoliday(from, "Old partial data"));
@@ -58,7 +58,7 @@ class PublicHolidayImportIntegrationTest {
 
         loader.load(2026);
         assertTrue(importedYears.existsById((short) 2026));
-        assertEquals(2, repository.findByHolidayDateBetweenOrderByHolidayDate(from, to).size());
+        assertEquals(2, repository.findBetween(from, to).size());
         assertEquals("Neujahr", loader.load(2026).getFirst().getName());
         verify(client, times(1)).fetchHolidays(2026);
     }

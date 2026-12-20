@@ -47,7 +47,7 @@ class UserServiceTest {
     }
 
     @Test
-    void newUserShouldBeCreated() {
+    void createsNewUser() {
         Jwt jwt = createJwt("Max", "Mustermann", "max@example.com");
 
         when(userRepository.findById(userId))
@@ -67,7 +67,7 @@ class UserServiceTest {
     }
 
     @Test
-    void existingUserShouldBeUpdated() {
+    void updatesExistingUser() {
         User existingUser = new User(
                 userId, "Old", "Name", "old@example.com"
         );
@@ -89,7 +89,7 @@ class UserServiceTest {
     }
 
     @Test
-    void existingUserShouldNotBeCreatedAgain() {
+    void noDuplicateUser() {
         User existingUser = new User(
                 userId, "Max", "Mustermann", "max@example.com"
         );
@@ -113,7 +113,7 @@ class UserServiceTest {
     }
 
     @Test
-    void missingEmailShouldThrowException() {
+    void missingEmailFails() {
         Jwt jwt = createJwt("Max", "Mustermann", "");
 
         IllegalStateException exception =
@@ -135,7 +135,7 @@ class UserServiceTest {
     // ---------------------------------------------------------------------------------------
 
     @Test
-    void searchShouldTrimTermAndAskRepository() {
+    void searchTrimsTerm() {
         User jost = new User(UUID.randomUUID(), "Klaus", "Jost", "jost@example.com");
         when(userRepository.searchFacultyMembers("Jost")).thenReturn(List.of(jost));
 
@@ -146,7 +146,7 @@ class UserServiceTest {
     }
 
     @Test
-    void searchShouldRejectBlankTerm() {
+    void searchRejectsBlank() {
         assertThrows(InvalidRequestException.class,
                 () -> userService.searchFacultyMembers("   "));
 

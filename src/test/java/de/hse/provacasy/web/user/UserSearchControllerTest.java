@@ -82,7 +82,7 @@ class UserSearchControllerTest {
     }
 
     @Test
-    void searchWithoutTokenShouldReturn401() throws Exception {
+    void searchWithoutTokenGets401() throws Exception {
         mockMvc.perform(get(SEARCH_URL).param("search", "jo"))
                 .andExpect(status().isUnauthorized());
 

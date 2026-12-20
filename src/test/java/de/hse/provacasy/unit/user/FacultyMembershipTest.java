@@ -16,7 +16,7 @@ import de.hse.provacasy.user.UserService;
 
 class FacultyMembershipTest {
     @Test
-    void updatesMembershipWhenTheUserIsSynchronized() {
+    void syncUpdatesMembership() {
         UserRepository repository = mock(UserRepository.class);
         UserService service = new UserService(repository);
         User user = new User(UUID.randomUUID(), "Max", "Muster", "max@example.com");

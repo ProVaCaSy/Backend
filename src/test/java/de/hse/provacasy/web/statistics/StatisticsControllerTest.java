@@ -31,7 +31,7 @@ class StatisticsControllerTest {
 
     @ParameterizedTest
     @ValueSource(strings = {"PROFESSOR", "SECRETARIAT", "DEAN"})
-    void allowsStatisticsForApplicationRoles(String role) throws Exception {
+    void allowsAllRoles(String role) throws Exception {
         var response = new StatisticsResponseDTO();
         response.setYear(2026);
         response.setUsers(List.of());
@@ -42,7 +42,7 @@ class StatisticsControllerTest {
     }
 
     @Test
-    void rejectsUnauthenticatedAndStudent() throws Exception {
+    void rejectsGuestAndStudent() throws Exception {
         mvc.perform(get("/api/statistics")).andExpect(status().isUnauthorized());
         mvc.perform(get("/api/statistics").with(jwt().authorities(new SimpleGrantedAuthority("ROLE_STUDENT"))))
                 .andExpect(status().isForbidden());
@@ -58,7 +58,7 @@ class StatisticsControllerTest {
     }
 
     @Test
-    void defaultsToCurrentYearInService() throws Exception {
+    void defaultsToCurrentYear() throws Exception {
         var response = new StatisticsResponseDTO();
         response.setYear(java.time.Year.now(java.time.ZoneId.of("Europe/Berlin")).getValue());
         response.setUsers(List.of());

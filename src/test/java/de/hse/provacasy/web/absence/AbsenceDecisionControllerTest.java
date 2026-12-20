@@ -82,7 +82,7 @@ class AbsenceDecisionControllerTest {
     }
 
     @Test
-    void decisionOnAbsenceThatIsNotOpenShouldReturn409() throws Exception {
+    void notOpenGets409() throws Exception {
         when(absenceService.approveAbsence(eq(42L), any(JwtAuthenticationToken.class)))
                 .thenThrow(new ConflictException("Only open absences can be approved."));
 

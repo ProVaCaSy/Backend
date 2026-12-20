@@ -42,8 +42,7 @@ class PublicHolidayRepositoryTest {
 
     @Test
     void findsYearSortedByDate() {
-        List<PublicHoliday> result = holidayRepository.findByHolidayDateBetweenOrderByHolidayDate(
-                LocalDate.of(2026, 1, 1), LocalDate.of(2026, 12, 31));
+        List<PublicHoliday> result = holidayRepository.findBetween(LocalDate.of(2026, 1, 1), LocalDate.of(2026, 12, 31));
 
         assertEquals(3, result.size());
         assertEquals("Neujahr", result.get(0).getName());
@@ -52,8 +51,7 @@ class PublicHolidayRepositoryTest {
 
     @Test
     void includesBothBoundaries() {
-        List<PublicHoliday> result = holidayRepository.findByHolidayDateBetweenOrderByHolidayDate(
-                LocalDate.of(2026, 12, 24), LocalDate.of(2026, 12, 25));
+        List<PublicHoliday> result = holidayRepository.findBetween(LocalDate.of(2026, 12, 24), LocalDate.of(2026, 12, 25));
 
         assertEquals(2, result.size());
     }

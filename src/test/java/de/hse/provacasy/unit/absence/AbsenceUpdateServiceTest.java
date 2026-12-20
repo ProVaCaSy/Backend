@@ -78,7 +78,7 @@ class AbsenceUpdateServiceTest {
     @ValueSource(strings = {
         "PROFESSOR", "SECRETARIAT", "DEAN"
     })
-    void shouldUpdateOwnOpenAbsence(String role) {
+    void updatesOwnOpen(String role) {
 
         var authentication = authentication(role);
         var request = updateRequest();
@@ -117,7 +117,7 @@ class AbsenceUpdateServiceTest {
     @ValueSource(strings = {
         "SECRETARIAT", "DEAN"
     })
-    void shouldUpdateOtherUsersOpenAbsence(String role) {
+    void updatesOthersOpen(String role) {
 
         var authentication = authentication(role);
 
@@ -142,7 +142,7 @@ class AbsenceUpdateServiceTest {
     @ValueSource(strings = {
         "SECRETARIAT", "DEAN"
     })
-    void shouldUpdateOtherUsersApprovedAbsence(String role) {
+    void updatesOthersApproved(String role) {
 
         var authentication = authentication(role);
 
@@ -165,7 +165,7 @@ class AbsenceUpdateServiceTest {
     }
 
     @Test
-    void shouldRejectProfessorUpdatingOtherUsersAbsence() {
+    void professorCannotUpdateOthers() {
 
         Absence absence = existingAbsence(
                 otherUser, AbsenceStatus.OPEN);
@@ -194,7 +194,7 @@ class AbsenceUpdateServiceTest {
     @ValueSource(strings = {
         "PROFESSOR", "SECRETARIAT", "DEAN"
     })
-    void shouldRejectUpdatingOwnApprovedAbsence(String role) {
+    void ownApprovedNotUpdatable(String role) {
 
         Absence absence = existingAbsence(
                 currentUser, AbsenceStatus.APPROVED);
@@ -220,7 +220,7 @@ class AbsenceUpdateServiceTest {
     }
 
     @Test
-    void shouldRejectUpdatingOwnRejectedAbsence() {
+    void ownRejectedNotUpdatable() {
 
         Absence absence = existingAbsence(
                 currentUser, AbsenceStatus.REJECTED);
@@ -247,7 +247,7 @@ class AbsenceUpdateServiceTest {
     @ValueSource(strings = {
         "SECRETARIAT", "DEAN"
     })
-    void shouldRejectUpdatingOtherUsersRejectedAbsence(
+    void othersRejectedNotUpdatable(
             String role) {
 
         Absence absence = existingAbsence(
@@ -272,7 +272,7 @@ class AbsenceUpdateServiceTest {
     }
 
     @Test
-    void shouldRejectOverlappingUpdate() {
+    void rejectsOverlap() {
 
         Absence absence = existingAbsence(
                 currentUser, AbsenceStatus.OPEN);
@@ -308,7 +308,7 @@ class AbsenceUpdateServiceTest {
     }
 
     @Test
-    void shouldRejectInvalidDateRange() {
+    void rejectsInvalidRange() {
 
         var request = updateRequest();
         request.setEndDate(startDate.minusDays(1));
@@ -327,7 +327,7 @@ class AbsenceUpdateServiceTest {
     }
 
     @Test
-    void shouldRejectUnknownAbsence() {
+    void unknownAbsenceNotFound() {
 
         when(repository.findById(ABSENCE_ID))
                 .thenReturn(Optional.empty());

@@ -18,7 +18,7 @@ class WorkingDayCalculatorTest {
     private final WorkingDayCalculator calculator = new WorkingDayCalculator(service);
 
     @Test
-    void shouldExcludeChristmasWeekendAndSpecialDaysAcrossYears() {
+    void skipsWeekendsAndHolidays() {
         when(service.getHolidays(2026)).thenReturn(List.of(
                 new PublicHolidayService.Holiday(LocalDate.of(2026, 12, 24), "Heiligabend"),
                 new PublicHolidayService.Holiday(LocalDate.of(2026, 12, 25), "Weihnachten"),
@@ -35,14 +35,14 @@ class WorkingDayCalculatorTest {
     }
 
     @Test
-    void shouldCountSingleWorkingDayInclusively() {
+    void countsSingleDay() {
         LocalDate day = LocalDate.of(2026, 12, 7);
         when(service.getHolidays(2026)).thenReturn(List.of());
         assertEquals(1, calculator.countWorkingDays(day, day));
     }
 
     @Test
-    void shouldRejectReverseRange() {
+    void rejectsReverseRange() {
         LocalDate start = LocalDate.of(2026, 12, 8);
         LocalDate end = LocalDate.of(2026, 12, 7);
         assertThrows(InvalidRequestException.class, () -> calculator.countWorkingDays(start, end));

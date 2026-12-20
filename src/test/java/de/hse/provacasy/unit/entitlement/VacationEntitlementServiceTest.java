@@ -27,7 +27,7 @@ class VacationEntitlementServiceTest {
     private final User user = new User(UUID.randomUUID(), "Max", "Muster", "max@example.com");
 
     @Test
-    void defaultsToThirtyAndUsesMostRecentPreviousEntitlement() {
+    void defaultsToThirtyOrPreviousYear() {
         var id = new VacationEntitlementId(user.getId(), (short) 2026);
         when(repository.findById(id)).thenReturn(Optional.empty());
         when(repository.findLatestBefore(user.getId(), (short) 2026)).thenReturn(Optional.empty());
@@ -40,7 +40,7 @@ class VacationEntitlementServiceTest {
     }
 
     @Test
-    void changesOnlyCurrentYearAndRejectsInvalidDays() {
+    void changesOnlyCurrentYear() {
         int year = Year.now(ZoneId.of("Europe/Berlin")).getValue();
         var request = new VacationEntitlementRequestDTO();
         var userId = user.getId();

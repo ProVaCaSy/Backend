@@ -30,6 +30,8 @@
 		<lombok-mapstruct-binding.version>0.2.0</lombok-mapstruct-binding.version>
 		<openapi-generator.version>7.24.0</openapi-generator.version>
 		<jacoco.version>0.8.13</jacoco.version>
+		<!-- Generierter Code aus OpenAPI wird von SonarQube nicht analysiert -->
+		<sonar.exclusions>target/generated-sources/**</sonar.exclusions>
 	</properties>
 	<dependencies>
 		<dependency>

@@ -31,7 +31,7 @@ public class PublicHolidayYearLoader {
         LocalDate from = LocalDate.of(year, 1, 1);
         LocalDate to = LocalDate.of(year, 12, 31);
 
-        List<PublicHoliday> stored = repository.findByHolidayDateBetweenOrderByHolidayDate(from, to);
+        List<PublicHoliday> stored = repository.findBetween(from, to);
 
         if (importedYears.existsById((short) year) && !stored.isEmpty()) {
             return stored;

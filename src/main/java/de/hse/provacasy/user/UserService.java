@@ -61,16 +61,13 @@ public class UserService {
                 ));
     }
 
-    // Personensuche für Sekretariat und Dekanat. Leerzeichen am Rand werden ignoriert,
-    // ein leerer Suchtext ist ungültig (400), sonst käme die ganze Fakultät zurück.
+    // Ohne Suchtext käme die ganze Fakultät zurück.
     @Transactional(readOnly = true)
     public List<User> searchFacultyMembers(String search) {
         String term = search == null ? "" : search.trim();
 
         if (term.isEmpty()) {
-            throw new InvalidRequestException(
-                    "Search term must not be empty."
-            );
+            throw new InvalidRequestException("Search term must not be empty.");
         }
 
         return userRepository.searchFacultyMembers(term);

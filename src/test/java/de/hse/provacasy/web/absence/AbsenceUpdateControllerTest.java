@@ -62,7 +62,7 @@ class AbsenceUpdateControllerTest {
     @ValueSource(strings = {
         "PROFESSOR", "SECRETARIAT", "DEAN"
     })
-    void shouldUpdateAbsence(String role) throws Exception {
+    void updates(String role) throws Exception {
 
         var dto = new AbsenceDTO();
 
@@ -94,7 +94,7 @@ class AbsenceUpdateControllerTest {
     }
 
     @Test
-    void shouldReturnConflictForOverlappingAbsence()
+    void overlapGets409()
             throws Exception {
 
         when(absenceService.updateAbsence(
@@ -117,7 +117,7 @@ class AbsenceUpdateControllerTest {
     }
 
     @Test
-    void shouldReturnConflictForConcurrentUpdate()
+    void concurrentChangeGets409()
             throws Exception {
 
         when(absenceService.updateAbsence(
@@ -138,7 +138,7 @@ class AbsenceUpdateControllerTest {
     }
 
     @Test
-    void shouldReturnForbiddenForInsufficientPermission()
+    void noPermissionGets403()
             throws Exception {
 
         when(absenceService.updateAbsence(
@@ -159,7 +159,7 @@ class AbsenceUpdateControllerTest {
     }
 
     @Test
-    void shouldReturnNotFoundForUnknownAbsence()
+    void unknownGets404()
             throws Exception {
 
         when(absenceService.updateAbsence(
@@ -180,7 +180,7 @@ class AbsenceUpdateControllerTest {
     }
 
     @Test
-    void shouldRejectInvalidDateRange() throws Exception {
+    void invalidRangeGets400() throws Exception {
 
         String request = """
                 {
@@ -208,7 +208,7 @@ class AbsenceUpdateControllerTest {
     }
 
     @Test
-    void shouldRejectMissingRequiredDates() throws Exception {
+    void missingDatesGets400() throws Exception {
 
         String request = """
                 {
@@ -227,7 +227,7 @@ class AbsenceUpdateControllerTest {
     }
 
     @Test
-    void shouldRejectUnauthenticatedRequest() throws Exception {
+    void withoutTokenGets401() throws Exception {
 
         mockMvc.perform(put("/api/absences/42")
                 .contentType(MediaType.APPLICATION_JSON)
@@ -238,7 +238,7 @@ class AbsenceUpdateControllerTest {
     }
 
     @Test
-    void shouldRejectStudent() throws Exception {
+    void studentGets403() throws Exception {
 
         mockMvc.perform(put("/api/absences/42")
                 .contentType(MediaType.APPLICATION_JSON)

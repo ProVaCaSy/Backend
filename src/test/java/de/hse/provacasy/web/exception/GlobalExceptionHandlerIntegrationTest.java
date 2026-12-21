@@ -45,7 +45,7 @@ class GlobalExceptionHandlerIntegrationTest {
         "overlap, 409, Conflict",
         "version, 409, Conflict"
     })
-    void shouldReturnProblemJson(
+    void returnsProblemJson(
             String error, int expectedStatus, String expectedTitle
     ) throws Exception {
 
@@ -62,7 +62,7 @@ class GlobalExceptionHandlerIntegrationTest {
     }
 
     @Test
-    void malformedJsonShouldReturn400() throws Exception {
+    void malformedJsonGets400() throws Exception {
         mockMvc.perform(post("/api/test-errors")
                 .contentType(MediaType.APPLICATION_JSON)
                 .content("{"))
@@ -73,7 +73,7 @@ class GlobalExceptionHandlerIntegrationTest {
     }
 
     @Test
-    void validationErrorShouldReturn400() throws Exception {
+    void validationErrorGets400() throws Exception {
         mockMvc.perform(post("/api/test-errors")
                 .contentType(MediaType.APPLICATION_JSON)
                 .content("{\"title\":\"\"}"))

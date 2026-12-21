@@ -53,7 +53,7 @@ class HolidayApiClientTest {
     }
 
     @Test
-    void shouldImportBadenWuerttembergAndAddSpecialDays() {
+    void importsBwWithSpecialDays() {
         server.expect(requestTo(URL + "?jahr=2026&nur_land=BW"))
                 .andExpect(method(HttpMethod.GET))
                 .andRespond(withSuccess(RESPONSE, MediaType.APPLICATION_JSON));
@@ -71,7 +71,7 @@ class HolidayApiClientTest {
     }
 
     @Test
-    void shouldRejectIncompleteResponse() {
+    void rejectsIncompleteResponse() {
         server.expect(requestTo(URL + "?jahr=2026&nur_land=BW"))
                 .andRespond(withSuccess("{\"Neujahrstag\":{\"datum\":\"2026-01-01\"}}", MediaType.APPLICATION_JSON));
         assertEquals(HttpStatus.SERVICE_UNAVAILABLE,
@@ -80,7 +80,7 @@ class HolidayApiClientTest {
     }
 
     @Test
-    void shouldReturnServiceUnavailableOnExternalFailure() {
+    void apiFailureGets503() {
         server.expect(requestTo(URL + "?jahr=2026&nur_land=BW"))
                 .andRespond(withServerError());
         assertEquals(HttpStatus.SERVICE_UNAVAILABLE,

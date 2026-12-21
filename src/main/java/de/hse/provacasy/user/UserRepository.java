@@ -8,13 +8,10 @@ import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
 public interface UserRepository extends JpaRepository<User, UUID> {
-    List<User> findByFacultyMemberTrueOrderByLastNameAscFirstNameAscIdAsc();
 
-    // Suche für die Personenauswahl des Sekretariats (GET /api/users?search=).
-    // lower(...) auf beiden Seiten: Groß und Kleinschreibung spielt keine Rolle.
-    // concat('%', :term, '%'): Der Suchtext darf irgendwo im Namen stehen ("ost" findet "Jost").
-    // Der volle Name ("Klaus Jost") wird mit durchsucht, damit auch Vor- und Nachname zusammen passen.
-    // Nur Mitglieder der Fakultät: Studierende und Gäste tauchen nicht auf.
+    @Query("select u from User u where u.facultyMember = true order by u.lastName, u.firstName, u.id")
+    List<User> findFacultyMembers();
+
     @Query("""
             select u from User u
             where u.facultyMember = true

@@ -21,7 +21,7 @@ class GlobalExceptionHandlerTest {
             new GlobalExceptionHandler();
 
     @Test
-    void invalidRequestShouldReturn400() {
+    void invalidRequestGets400() {
         ProblemDetail result = handler.handleInvalidRequest(
                 new InvalidRequestException("Invalid date range")
         );
@@ -31,7 +31,7 @@ class GlobalExceptionHandlerTest {
     }
 
     @Test
-    void resourceNotFoundShouldReturn404() {
+    void notFoundGets404() {
         ProblemDetail result = handler.handleResourceNotFound(
                 new ResourceNotFoundException("Absence not found")
         );
@@ -41,7 +41,7 @@ class GlobalExceptionHandlerTest {
     }
 
     @Test
-    void conflictShouldReturn409() {
+    void conflictGets409() {
         ProblemDetail result = handler.handleConflict(
                 new ConflictException("Absence is already approved")
         );
@@ -51,7 +51,7 @@ class GlobalExceptionHandlerTest {
     }
 
     @Test
-    void absenceOverlapShouldReturn409() {
+    void overlapGets409() {
         ProblemDetail result = handler.handleConflict(
                 new AbsenceOverlapException("Overlapping absence")
         );
@@ -61,7 +61,7 @@ class GlobalExceptionHandlerTest {
     }
 
     @Test
-    void accessDeniedShouldReturn403() {
+    void accessDeniedGets403() {
         ProblemDetail result = handler.handleAccessDenied(
                 new AccessDeniedException("Access denied")
         );
@@ -74,7 +74,7 @@ class GlobalExceptionHandlerTest {
     }
 
     @Test
-    void optimisticLockShouldReturn409() {
+    void optimisticLockGets409() {
         ProblemDetail result = handler.handleOptimisticLock();
 
         assertEquals(409, result.getStatus());
@@ -85,7 +85,7 @@ class GlobalExceptionHandlerTest {
     }
 
     @Test
-    void databaseOverlapShouldReturn409() {
+    void databaseOverlapGets409() {
         SQLException cause = new SQLException(
                 "Exclusion constraint violated", "23P01"
         );
@@ -106,7 +106,7 @@ class GlobalExceptionHandlerTest {
     }
 
     @Test
-    void unexpectedDatabaseErrorShouldReturn500() {
+    void databaseErrorGets500() {
         SQLException cause = new SQLException(
                 "Unexpected database error", "23505"
         );

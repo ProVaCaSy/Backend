@@ -38,7 +38,7 @@
  * <p>Querschnittsthemen, die alle Fachpakete betreffen, liegen in eigenen Paketen:
  * {@code security} (Keycloak, Rollen), {@code config} (technische Konfiguration) und
  * {@code exception} (zentrale Fehlerbehandlung). Die Pakete {@code api} und {@code dto} werden
- * beim Maven-Build aus der OpenAPI-Spezifikation generiert.
+ * beim Maven-Build aus der OpenAPI-Spezifikation nach {@code target/generated-sources/openapi} generiert.
  *
  * <p>Eine ausführliche Beschreibung mit Beispielen steht in {@code docs/architecture.md}.
  */

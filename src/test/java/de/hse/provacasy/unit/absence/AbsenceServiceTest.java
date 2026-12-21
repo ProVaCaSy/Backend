@@ -37,7 +37,7 @@ class AbsenceServiceTest {
     private final LocalDate to = LocalDate.of(2026, 12, 31);
 
     @Test
-    void shouldListAbsencesWithoutStatusFilter() {
+    void listsWithoutStatus() {
 
         Absence entity = mock(Absence.class);
 
@@ -60,7 +60,7 @@ class AbsenceServiceTest {
     }
 
     @Test
-    void shouldListAbsencesWithStatusFilter() {
+    void listsByStatus() {
 
         when(repository.findInPeriodWithStatus(
                 from, to, AbsenceStatus.OPEN))
@@ -82,7 +82,7 @@ class AbsenceServiceTest {
     }
 
     @Test
-    void shouldRejectInvalidDateRange() {
+    void rejectsInvalidRange() {
 
         assertThrows(
                 InvalidRequestException.class,
@@ -93,7 +93,7 @@ class AbsenceServiceTest {
     }
 
     @Test
-    void shouldRejectMissingDates() {
+    void rejectsMissingDates() {
 
         assertThrows(
                 InvalidRequestException.class,
@@ -109,7 +109,7 @@ class AbsenceServiceTest {
     }
 
     @Test
-    void shouldAllowSingleDayPeriod() {
+    void allowsSingleDay() {
 
         when(repository.findInPeriod(from, from))
                 .thenReturn(List.of());

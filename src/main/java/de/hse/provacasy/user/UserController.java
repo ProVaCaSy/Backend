@@ -56,9 +56,7 @@ public class UserController implements UsersApi {
         return ResponseEntity.ok(dto);
     }
 
-    // Personensuche für die Personenauswahl, wenn Sekretariat oder Dekanat für andere eintragen.
-    // Als Rolle steht PROFESSOR im Ergebnis: Jede Person der Fakultät ist mindestens Professor.
-    // Eine höhere Rolle steht nur im Token der jeweiligen Person, nicht in der Datenbank.
+    // PROFESSOR für alle, weil höhere Rollen nur im Token der jeweiligen Person stehen.
     @Override
     @PreAuthorize("hasAnyRole('SECRETARIAT', 'DEAN')")
     public ResponseEntity<List<UserDTO>> searchUsers(String search) {

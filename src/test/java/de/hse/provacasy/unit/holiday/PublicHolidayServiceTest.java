@@ -19,7 +19,7 @@ import de.hse.provacasy.holiday.PublicHolidayYearLoader;
 class PublicHolidayServiceTest {
 
     @Test
-    void shouldCacheEachYearSeparately() {
+    void cachesEachYear() {
         PublicHolidayYearLoader loader = mock(PublicHolidayYearLoader.class);
         when(loader.load(2026)).thenReturn(List.of(new PublicHoliday(LocalDate.of(2026, 1, 1), "Neujahr")));
         when(loader.load(2027)).thenReturn(List.of(new PublicHoliday(LocalDate.of(2027, 1, 1), "Neujahr")));
@@ -36,7 +36,7 @@ class PublicHolidayServiceTest {
     }
 
     @Test
-    void shouldRejectInvalidYear() {
+    void rejectsInvalidYear() {
         assertThrows(InvalidRequestException.class, () -> PublicHolidayService.resolveYear(1999));
         assertThrows(InvalidRequestException.class, () -> PublicHolidayService.resolveYear(10000));
     }

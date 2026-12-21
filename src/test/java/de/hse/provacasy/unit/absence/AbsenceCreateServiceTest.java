@@ -71,7 +71,7 @@ class AbsenceCreateServiceTest {
     @ValueSource(strings = {
         "PROFESSOR", "SECRETARIAT", "DEAN"
     })
-    void shouldCreateOwnAbsenceWithOpenStatus(String role) {
+    void ownAbsenceIsOpen(String role) {
         var authentication = authentication(role);
         var request = createRequest(null);
 
@@ -110,7 +110,7 @@ class AbsenceCreateServiceTest {
     @ValueSource(strings = {
         "SECRETARIAT", "DEAN"
     })
-    void shouldCreateAbsenceForOtherUserWithApprovedStatus(
+    void forOthersIsApproved(
             String role) {
         var authentication = authentication(role);
         var request = createRequest(otherUserId);
@@ -142,7 +142,7 @@ class AbsenceCreateServiceTest {
     }
 
     @Test
-    void shouldRejectProfessorCreatingAbsenceForOtherUser() {
+    void professorCannotCreateForOthers() {
         var request = createRequest(otherUserId);
 
         var auth = authentication("PROFESSOR");
@@ -157,7 +157,7 @@ class AbsenceCreateServiceTest {
     }
 
     @Test
-    void shouldRejectOverlappingAbsence() {
+    void rejectsOverlap() {
         var authentication = authentication("PROFESSOR");
         var request = createRequest(null);
 
@@ -179,7 +179,7 @@ class AbsenceCreateServiceTest {
     }
 
     @Test
-    void shouldRejectInvalidDateRange() {
+    void rejectsInvalidRange() {
         var request = createRequest(null);
 
         request.setStartDate(endDate);
@@ -197,7 +197,7 @@ class AbsenceCreateServiceTest {
     }
 
     @Test
-    void shouldRejectUnknownUser() {
+    void rejectsUnknownUser() {
         var authentication = authentication("DEAN");
         var request = createRequest(otherUserId);
 
@@ -217,7 +217,7 @@ class AbsenceCreateServiceTest {
     }
 
     @Test
-    void shouldAllowSingleDayAbsence() {
+    void allowsSingleDay() {
         var authentication = authentication("PROFESSOR");
         var request = createRequest(null);
 

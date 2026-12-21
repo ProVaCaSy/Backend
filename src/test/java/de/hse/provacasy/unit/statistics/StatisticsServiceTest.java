@@ -54,7 +54,7 @@ class StatisticsServiceTest {
     }
 
     @Test
-    void facultyStatisticsSplitMonthsAndYearsAndIgnoreRejectedDays() {
+    void facultyStatsSplitByMonth() {
         when(holidays.getHolidays(2026)).thenReturn(List.of(
                 new PublicHolidayService.Holiday(LocalDate.of(2026, 1, 1), "Neujahr"),
                 new PublicHolidayService.Holiday(LocalDate.of(2026, 1, 6), "Heilige Drei Könige"),
@@ -62,7 +62,7 @@ class StatisticsServiceTest {
                 new PublicHolidayService.Holiday(LocalDate.of(2026, 12, 24), "Heiligabend"),
                 new PublicHolidayService.Holiday(LocalDate.of(2026, 12, 25), "Weihnachten"),
                 new PublicHolidayService.Holiday(LocalDate.of(2026, 12, 31), "Silvester")));
-        when(users.findByFacultyMemberTrueOrderByLastNameAscFirstNameAscIdAsc()).thenReturn(List.of(caller, other));
+        when(users.findFacultyMembers()).thenReturn(List.of(caller, other));
         when(absences.findInPeriod(from, to)).thenReturn(List.of(
                 absence(caller, "2025-12-29", "2026-01-07", AbsenceStatus.OPEN),
                 absence(caller, "2026-04-30", "2026-05-04", AbsenceStatus.APPROVED),
@@ -87,7 +87,7 @@ class StatisticsServiceTest {
     }
 
     @Test
-    void professorCanOnlyReadOwnCurrentYear() {
+    void professorSeesOwnYearOnly() {
         var authentication = auth("PROFESSOR");
         when(holidays.getHolidays(currentYear)).thenReturn(List.of());
         var start = LocalDate.of(currentYear, 1, 1);
@@ -104,7 +104,7 @@ class StatisticsServiceTest {
     }
 
     @Test
-    void rejectsUnknownRoleAndInvalidYear() {
+    void rejectsInvalidRoleOrYear() {
         var student = auth("STUDENT");
         var dean = auth("DEAN");
         assertThrows(AccessDeniedException.class, () -> service.getStatistics(null, student));

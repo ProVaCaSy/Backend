@@ -36,7 +36,7 @@ class PublicHolidayControllerTest {
 
     @ParameterizedTest
     @ValueSource(strings = {"PROFESSOR", "SECRETARIAT", "DEAN"})
-    void shouldAllowFacultyRoles(String role) throws Exception {
+    void allowsAllRoles(String role) throws Exception {
         when(service.getHolidays(2026)).thenReturn(List.of(
                 new PublicHolidayService.Holiday(LocalDate.of(2026, 12, 24), "Heiligabend")));
         mockMvc.perform(get("/api/public-holidays").param("year", "2026")
@@ -46,20 +46,20 @@ class PublicHolidayControllerTest {
     }
 
     @Test
-    void shouldRejectUnauthenticatedRequest() throws Exception {
+    void withoutTokenGets401() throws Exception {
         mockMvc.perform(get("/api/public-holidays")).andExpect(status().isUnauthorized());
         verifyNoInteractions(service);
     }
 
     @Test
-    void shouldRejectStudent() throws Exception {
+    void studentGets403() throws Exception {
         mockMvc.perform(get("/api/public-holidays").with(jwt().authorities(new SimpleGrantedAuthority("ROLE_STUDENT"))))
                 .andExpect(status().isForbidden());
         verifyNoInteractions(service);
     }
 
     @Test
-    void shouldRejectInvalidYear() throws Exception {
+    void invalidYearGets400() throws Exception {
         mockMvc.perform(get("/api/public-holidays").param("year", "1999")
                 .with(jwt().authorities(new SimpleGrantedAuthority("ROLE_PROFESSOR"))))
                 .andExpect(status().isBadRequest());

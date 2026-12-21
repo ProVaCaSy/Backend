@@ -59,7 +59,7 @@ class AbsenceIntegrationTest {
     }
 
     @Test
-    void shouldCreateListUpdateAndDeleteAbsence()
+    void fullLifecycle()
             throws Exception {
 
         // 1. CREATE
@@ -143,7 +143,7 @@ class AbsenceIntegrationTest {
     }
 
     @Test
-    void shouldRejectOverlappingAbsence()
+    void rejectsOverlap()
             throws Exception {
 
         createAbsence("2026-12-01", "2026-12-04");
@@ -160,7 +160,7 @@ class AbsenceIntegrationTest {
     }
 
     @Test
-    void shouldRejectOverlappingUpdate()
+    void rejectsOverlappingUpdate()
             throws Exception {
 
         Long firstId =
@@ -195,7 +195,7 @@ class AbsenceIntegrationTest {
     }
 
     @Test
-    void shouldPreventOtherProfessorFromDeletingAbsence()
+    void professorCannotDeleteOthers()
             throws Exception {
 
         Long absenceId =

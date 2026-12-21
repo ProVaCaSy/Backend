@@ -65,7 +65,7 @@ public class StatisticsService {
 
         User caller = userService.syncCurrentUser(authentication.getToken());
         List<User> users = facultyView
-                ? userRepository.findByFacultyMemberTrueOrderByLastNameAscFirstNameAscIdAsc()
+                ? userRepository.findFacultyMembers()
                 : List.of(caller);
         LocalDate from = LocalDate.of(year, 1, 1);
         LocalDate to = LocalDate.of(year, 12, 31);

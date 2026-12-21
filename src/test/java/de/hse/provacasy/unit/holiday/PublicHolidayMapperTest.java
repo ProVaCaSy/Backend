@@ -12,14 +12,12 @@ import org.mapstruct.factory.Mappers;
 import de.hse.provacasy.holiday.PublicHoliday;
 import de.hse.provacasy.holiday.PublicHolidayMapper;
 
-// Reiner Unit Test: kein Spring, keine Datenbank, läuft deshalb in Sekundenbruchteilen.
-// Jeder Test hat drei Teile: vorbereiten (Entity bauen), ausführen (mappen), prüfen (assert).
 class PublicHolidayMapperTest {
 
     private final PublicHolidayMapper mapper = Mappers.getMapper(PublicHolidayMapper.class);
 
     @Test
-    void dateAndNameShouldBeCopied() {
+    void mapsDateAndName() {
         PublicHoliday holiday = new PublicHoliday(LocalDate.of(2026, 12, 25), "1. Weihnachtstag");
 
         var dto = mapper.toDto(holiday);
@@ -29,7 +27,7 @@ class PublicHolidayMapperTest {
     }
 
     @Test
-    void everyHolidayInListShouldBeMapped() {
+    void mapsList() {
         List<PublicHoliday> holidays = List.of(
                 new PublicHoliday(LocalDate.of(2026, 12, 24), "Heiligabend"),
                 new PublicHoliday(LocalDate.of(2026, 12, 31), "Silvester"));
@@ -42,7 +40,7 @@ class PublicHolidayMapperTest {
     }
 
     @Test
-    void nullShouldStayNull() {
+    void mapsNull() {
         assertNull(mapper.toDto(null));
     }
 }

@@ -30,17 +30,17 @@ class PublicHolidayYearLoaderTest {
     private final List<PublicHoliday> holidays = List.of(new PublicHoliday(from, "Neujahr"), new PublicHoliday(to, "Silvester"));
 
     @Test
-    void shouldUsePersistedYearWithoutCallingApi() {
-        when(repository.findByHolidayDateBetweenOrderByHolidayDate(from, to)).thenReturn(holidays);
+    void usesStoredYear() {
+        when(repository.findBetween(from, to)).thenReturn(holidays);
         when(importedYears.existsById((short) 2026)).thenReturn(true);
         assertEquals(holidays, loader.load(2026));
         verifyNoInteractions(client);
     }
 
     @Test
-    void shouldReplaceIncompleteYearAndMarkImportComplete() {
+    void replacesIncompleteYear() {
         List<PublicHoliday> partial = List.of(holidays.getFirst());
-        when(repository.findByHolidayDateBetweenOrderByHolidayDate(from, to)).thenReturn(partial);
+        when(repository.findBetween(from, to)).thenReturn(partial);
         when(client.fetchHolidays(2026)).thenReturn(holidays);
         assertEquals(holidays, loader.load(2026));
         var ordered = inOrder(repository, entityManager, importedYears, client);
@@ -52,8 +52,8 @@ class PublicHolidayYearLoaderTest {
     }
 
     @Test
-    void shouldNotDeleteOrMarkYearIfApiFails() {
-        when(repository.findByHolidayDateBetweenOrderByHolidayDate(from, to)).thenReturn(holidays);
+    void keepsYearWhenApiFails() {
+        when(repository.findBetween(from, to)).thenReturn(holidays);
         when(client.fetchHolidays(2026)).thenThrow(new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE));
         assertThrows(ResponseStatusException.class, () -> loader.load(2026));
         verify(repository, never()).deleteAllInBatch(anyList());

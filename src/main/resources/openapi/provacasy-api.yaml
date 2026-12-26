@@ -356,7 +356,8 @@ paths:
           required: true
           description: Desired export format
           schema:
-            $ref: '#/components/schemas/ExportType'
+            type: string
+            enum: [csv, pdf]
       responses:
         '200':
           description: Export file in the selected format
@@ -753,10 +754,6 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/VacationStatistics'
-
-    ExportType:
-      type: string
-      enum: [csv, pdf]
 
     PublicHoliday:
       type: object

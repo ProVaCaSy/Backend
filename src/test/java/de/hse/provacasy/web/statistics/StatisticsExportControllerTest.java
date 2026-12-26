@@ -17,7 +17,7 @@ import static org.springframework.security.test.web.servlet.request.SecurityMock
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
-import de.hse.provacasy.dto.ExportTypeDTO;
+import de.hse.provacasy.exception.InvalidRequestException;
 import de.hse.provacasy.security.KeycloakJwtAuthenticationConverter;
 import de.hse.provacasy.security.SecurityConfig;
 import de.hse.provacasy.statistics.StatisticsExport;
@@ -43,7 +43,7 @@ class StatisticsExportControllerTest {
 
     @Test
     void secretariatGetsCsv() throws Exception {
-        when(service.export(eq(2026), eq(ExportTypeDTO.CSV), any()))
+        when(service.export(eq(2026), eq("csv"), any()))
                 .thenReturn(file("a;b".getBytes(), "statistics-2026.csv", MediaType.parseMediaType("text/csv")));
         mvc.perform(get(URL).param("year", "2026").param("type", "csv").with(role("SECRETARIAT")))
                 .andExpect(status().isOk())
@@ -54,7 +54,7 @@ class StatisticsExportControllerTest {
 
     @Test
     void deanGetsPdf() throws Exception {
-        when(service.export(eq(2026), eq(ExportTypeDTO.PDF), any()))
+        when(service.export(eq(2026), eq("pdf"), any()))
                 .thenReturn(file(new byte[] {1}, "statistics-2026.pdf", MediaType.APPLICATION_PDF));
         mvc.perform(get(URL).param("year", "2026").param("type", "pdf").with(role("DEAN")))
                 .andExpect(status().isOk())
@@ -82,8 +82,8 @@ class StatisticsExportControllerTest {
 
     @Test
     void invalidTypeGets400() throws Exception {
+        when(service.export(any(), eq("xlsx"), any())).thenThrow(new InvalidRequestException("Unknown type"));
         mvc.perform(get(URL).param("type", "xlsx").with(role("DEAN"))).andExpect(status().isBadRequest());
-        verifyNoInteractions(service);
     }
 
     @Test

@@ -10,8 +10,8 @@ import org.springframework.security.oauth2.server.resource.authentication.JwtAut
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.*;
 
-import de.hse.provacasy.dto.ExportTypeDTO;
 import de.hse.provacasy.dto.StatisticsResponseDTO;
+import de.hse.provacasy.exception.InvalidRequestException;
 import de.hse.provacasy.statistics.StatisticsCsvWriter;
 import de.hse.provacasy.statistics.StatisticsExport;
 import de.hse.provacasy.statistics.StatisticsExportService;
@@ -38,7 +38,7 @@ class StatisticsExportServiceTest {
     void exportsCsv() throws IOException {
         StatisticsResponseDTO statistics = statistics(2026, 2026);
         when(csvWriter.write(statistics)).thenReturn(new byte[] {1, 2});
-        StatisticsExport export = service.export(2026, ExportTypeDTO.CSV, auth);
+        StatisticsExport export = service.export(2026, "csv", auth);
         assertEquals("statistics-2026.csv", export.filename());
         assertEquals(MediaType.parseMediaType("text/csv;charset=UTF-8"), export.contentType());
         assertArrayEquals(new byte[] {1, 2}, export.content().getContentAsByteArray());
@@ -49,7 +49,7 @@ class StatisticsExportServiceTest {
     void exportsPdf() throws IOException {
         StatisticsResponseDTO statistics = statistics(2026, 2026);
         when(pdfWriter.write(statistics)).thenReturn(new byte[] {3});
-        StatisticsExport export = service.export(2026, ExportTypeDTO.PDF, auth);
+        StatisticsExport export = service.export(2026, "pdf", auth);
         assertEquals("statistics-2026.pdf", export.filename());
         assertEquals(MediaType.APPLICATION_PDF, export.contentType());
         assertArrayEquals(new byte[] {3}, export.content().getContentAsByteArray());
@@ -60,6 +60,13 @@ class StatisticsExportServiceTest {
     void namesFileByResolvedYear() {
         StatisticsResponseDTO statistics = statistics(null, 2027);
         when(csvWriter.write(statistics)).thenReturn(new byte[0]);
-        assertEquals("statistics-2027.csv", service.export(null, ExportTypeDTO.CSV, auth).filename());
+        assertEquals("statistics-2027.csv", service.export(null, "csv", auth).filename());
+    }
+
+    @Test
+    void rejectsUnknownType() {
+        statistics(2026, 2026);
+        assertThrows(InvalidRequestException.class, () -> service.export(2026, "xlsx", auth));
+        verifyNoInteractions(csvWriter, pdfWriter);
     }
 }

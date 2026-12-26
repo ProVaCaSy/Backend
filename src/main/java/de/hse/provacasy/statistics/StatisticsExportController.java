@@ -13,7 +13,6 @@ import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.server.ResponseStatusException;
 
 import de.hse.provacasy.api.StatisticsExportApi;
-import de.hse.provacasy.dto.ExportTypeDTO;
 
 @RestController
 @RequestMapping("/api")
@@ -27,7 +26,7 @@ public class StatisticsExportController implements StatisticsExportApi {
 
     @Override
     @PreAuthorize("hasAnyRole('SECRETARIAT', 'DEAN')")
-    public ResponseEntity<Resource> exportStatistics(ExportTypeDTO type, Integer year) {
+    public ResponseEntity<Resource> exportStatistics(String type, Integer year) {
         if (!(SecurityContextHolder.getContext().getAuthentication() instanceof JwtAuthenticationToken jwt)) {
             throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "No authenticated user");
         }

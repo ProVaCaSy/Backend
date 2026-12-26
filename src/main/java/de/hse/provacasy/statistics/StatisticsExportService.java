@@ -7,8 +7,8 @@ import org.springframework.http.MediaType;
 import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationToken;
 import org.springframework.stereotype.Service;
 
-import de.hse.provacasy.dto.ExportTypeDTO;
 import de.hse.provacasy.dto.StatisticsResponseDTO;
+import de.hse.provacasy.exception.InvalidRequestException;
 
 @Service
 public class StatisticsExportService {
@@ -26,12 +26,13 @@ public class StatisticsExportService {
         this.pdfWriter = pdfWriter;
     }
 
-    public StatisticsExport export(Integer year, ExportTypeDTO type, JwtAuthenticationToken authentication) {
+    public StatisticsExport export(Integer year, String type, JwtAuthenticationToken authentication) {
         StatisticsResponseDTO statistics = statisticsService.getStatistics(year, authentication);
-        String filename = "statistics-" + statistics.getYear() + "." + type.getValue();
+        String filename = "statistics-" + statistics.getYear() + "." + type;
         return switch (type) {
-            case CSV -> file(csvWriter.write(statistics), filename, TEXT_CSV);
-            case PDF -> file(pdfWriter.write(statistics), filename, MediaType.APPLICATION_PDF);
+            case "csv" -> file(csvWriter.write(statistics), filename, TEXT_CSV);
+            case "pdf" -> file(pdfWriter.write(statistics), filename, MediaType.APPLICATION_PDF);
+            default -> throw new InvalidRequestException("Type must be csv or pdf.");
         };
     }
 

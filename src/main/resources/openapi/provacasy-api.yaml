@@ -356,15 +356,21 @@ paths:
           required: true
           description: Desired export format
           schema:
-            type: string
-            enum: [csv, pdf]
+            $ref: '#/components/schemas/ExportType'
       responses:
         '200':
           description: Export file in the selected format
+          headers:
+            Content-Disposition:
+              description: Suggested download filename
+              schema:
+                type: string
+              example: attachment; filename="statistics-2026.csv"
           content:
             text/csv:
               schema:
                 type: string
+                format: binary
             application/pdf:
               schema:
                 type: string
@@ -747,6 +753,10 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/VacationStatistics'
+
+    ExportType:
+      type: string
+      enum: [csv, pdf]
 
     PublicHoliday:
       type: object

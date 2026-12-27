@@ -12,14 +12,22 @@ record AbsenceMail(
         boolean cancelled) {
 
     static AbsenceMail created(Absence absence) {
-        return new AbsenceMail(
+        return new AbsenceMail(absence, false);
+    }
+
+    static AbsenceMail deleted(Absence absence) {
+        return new AbsenceMail(absence, true);
+    }
+
+    private AbsenceMail(Absence absence, boolean cancelled) {
+        this(
                 absence.getId(),
                 absence.getVersion(),
                 absence.getUser().getEmail(),
                 absence.getStartDate(),
                 absence.getEndDate(),
                 absence.getStatus(),
-                false
+                cancelled
         );
     }
 }

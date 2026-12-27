@@ -189,8 +189,10 @@ public class AbsenceService {
             );
         }
 
+        AbsenceMail notification = AbsenceMail.deleted(absence);
         absenceRepository.delete(absence);
         absenceRepository.flush();
+        events.publishEvent(notification);
     }
     
     @Transactional

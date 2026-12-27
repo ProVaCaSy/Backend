@@ -37,6 +37,11 @@ public class MailService {
 
     @TransactionalEventListener
     public void handleAbsenceMail(AbsenceMail mail) {
+        if (mail.cancelled()) {
+            sendAbsenceDeleted(mail.recipient(), mail.startDate(), mail.endDate());
+            return;
+        }
+
         sendAbsenceCreated(
                 mail.recipient(),
                 mail.startDate(),

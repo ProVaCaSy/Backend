@@ -1,117 +1,88 @@
 package de.hse.provacasy.absence;
 
-import java.time.LocalDate;
+import java.nio.charset.StandardCharsets;
+import java.time.Instant;
+import java.time.ZoneOffset;
 import java.time.format.DateTimeFormatter;
 
+import jakarta.mail.MessagingException;
+import jakarta.mail.internet.InternetAddress;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.core.io.ByteArrayResource;
 import org.springframework.mail.MailException;
-import org.springframework.mail.SimpleMailMessage;
 import org.springframework.mail.javamail.JavaMailSender;
+import org.springframework.mail.javamail.MimeMessageHelper;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.event.TransactionalEventListener;
 
 @Service
 public class MailService {
-
-    private static final Logger LOG =
-            LoggerFactory.getLogger(MailService.class);
-
-    private static final DateTimeFormatter DATE =
-            DateTimeFormatter.ofPattern("dd.MM.yyyy");
+    private static final Logger LOG = LoggerFactory.getLogger(MailService.class);
+    private static final DateTimeFormatter DATE = DateTimeFormatter.ofPattern("dd.MM.yyyy");
+    private static final DateTimeFormatter UTC = DateTimeFormatter.ofPattern("uuuuMMdd'T'HHmmss'Z'")
+            .withZone(ZoneOffset.UTC);
 
     private final JavaMailSender mailSender;
     private final String from;
     private final String calendarUrl;
 
-    public MailService(
-            JavaMailSender mailSender,
-            @Value("${app.mail.from}") String from,
-            @Value("${app.frontend-url}") String frontendUrl) {
+    public MailService(JavaMailSender mailSender, @Value("${app.mail.from}") String from,
+                       @Value("${app.frontend-url}") String frontendUrl) {
         this.mailSender = mailSender;
         this.from = from;
-        this.calendarUrl = frontendUrl.split(",", 2)[0]
-                .strip().replaceFirst("/$", "") + "/calendar?date=";
+        this.calendarUrl = frontendUrl.split(",", 2)[0].strip().replaceFirst("/$", "") + "/calendar?date=";
     }
 
     @TransactionalEventListener
     public void handleAbsenceMail(AbsenceMail mail) {
-        if (mail.cancelled()) {
-            sendAbsenceDeleted(mail.recipient(), mail.startDate(), mail.endDate());
-            return;
-        }
+        try {
+            var message = mailSender.createMimeMessage();
+            var helper = new MimeMessageHelper(message, MimeMessageHelper.MULTIPART_MODE_MIXED, "UTF-8");
+            helper.setFrom(from);
+            helper.setTo(new InternetAddress(mail.recipient(), true));
+            helper.setSubject("ProVaCaSy – Abwesenheit " + (mail.cancelled() ? "gelöscht" : "eingetragen"));
+            helper.setText("Ihre Abwesenheit vom %s bis %s %s\n\nZum Kalender: %s%s\n"
+                    .formatted(DATE.format(mail.startDate()), DATE.format(mail.endDate()), description(mail),
+                            calendarUrl, mail.startDate()));
 
-        sendAbsenceCreated(
-                mail.recipient(),
-                mail.startDate(),
-                mail.endDate(),
-                mail.status()
-        );
+            String method = mail.cancelled() ? "CANCEL" : "REQUEST";
+            byte[] attachment = calendar(mail, method).getBytes(StandardCharsets.UTF_8);
+            helper.addAttachment("abwesenheit.ics", new ByteArrayResource(attachment),
+                    "text/calendar; charset=UTF-8; method=" + method);
+            mailSender.send(message);
+        } catch (MessagingException | MailException ex) {
+            LOG.warn("Mail für Abwesenheit {} konnte nicht versendet werden ({})",
+                    mail.id(), ex.getClass().getSimpleName());
+        }
     }
 
-    public void sendAbsenceCreated(
-            String recipient,
-            LocalDate startDate,
-            LocalDate endDate,
-            AbsenceStatus status) {
-
-        String description = status == AbsenceStatus.APPROVED
+    private String description(AbsenceMail mail) {
+        if (mail.cancelled()) {
+            return "wurde gelöscht.";
+        }
+        return mail.status() == AbsenceStatus.APPROVED
                 ? "wurde eingetragen und genehmigt."
                 : "wurde eingetragen und ist noch nicht genehmigt.";
-
-        sendMail(
-                recipient,
-                "ProVaCaSy – Abwesenheit eingetragen",
-                startDate,
-                endDate,
-                description
-        );
     }
 
-    public void sendAbsenceDeleted(
-            String recipient,
-            LocalDate startDate,
-            LocalDate endDate) {
-
-        sendMail(
-                recipient,
-                "ProVaCaSy – Abwesenheit gelöscht",
-                startDate,
-                endDate,
-                "wurde gelöscht."
-        );
-    }
-
-    private void sendMail(
-            String recipient,
-            String subject,
-            LocalDate startDate,
-            LocalDate endDate,
-            String description) {
-
-        SimpleMailMessage message = new SimpleMailMessage();
-
-        message.setFrom(from);
-        message.setTo(recipient);
-        message.setSubject(subject);
-
-        message.setText("""
-                Ihre Abwesenheit vom %s bis %s %s
-
-                Zum Kalender: %s
-                """.formatted(
-                        DATE.format(startDate),
-                        DATE.format(endDate),
-                        description,
-                        calendarUrl + startDate
-                ));
-
-        try {
-            mailSender.send(message);
-        } catch (MailException ex) {
-            LOG.warn("Mailversand fehlgeschlagen ({})",
-                    ex.getClass().getSimpleName());
-        }
+    private String calendar(AbsenceMail mail, String method) {
+        String status = mail.status() == AbsenceStatus.APPROVED ? "CONFIRMED" : "TENTATIVE";
+        // Beim DELETE erhöht JPA die Version nicht. Die Absage braucht die nächste SEQUENCE.
+        int sequence = mail.version() + (mail.cancelled() ? 1 : 0);
+        return String.join("\r\n",
+                "BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//ProVaCaSy//Abwesenheiten//DE",
+                "METHOD:" + method, "BEGIN:VEVENT",
+                "UID:absence-" + mail.id() + "@provacasy",
+                "SEQUENCE:" + sequence,
+                "DTSTAMP:" + UTC.format(Instant.now()),
+                "DTSTART;VALUE=DATE:" + DateTimeFormatter.BASIC_ISO_DATE.format(mail.startDate()),
+                "DTEND;VALUE=DATE:" + DateTimeFormatter.BASIC_ISO_DATE.format(mail.endDate().plusDays(1)),
+                "ORGANIZER:mailto:" + from,
+                "ATTENDEE:mailto:" + mail.recipient(),
+                "SUMMARY:Abwesenheit",
+                "STATUS:" + (mail.cancelled() ? "CANCELLED" : status),
+                "END:VEVENT", "END:VCALENDAR", "");
     }
 }

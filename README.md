@@ -26,7 +26,7 @@ Projekt im Studiengang Software Engineering (SWB 4), WS 26/27. Team: Osman Salla
 - Urlaubstage ohne Wochenenden und Feiertage; 24.12. und 31.12. zählen als ganze Feiertage
 - Urlaubskontingent (Standard 30 Tage), Überschreitung wird nicht blockiert, sondern in der Statistik markiert; Anpassung des Kontingents durch Sekretariat/Dekanat
 - Statistik und Export
-- Mail mit ICS-Datei (Anlegen, Ändern, Absagen) und Deeplink
+- Mail an die betroffene Person mit ICS-Datei und Kalenderlink beim Anlegen und Löschen
 - Rollen: Professor, Sekretariat, Dekanat (aus den Keycloak-Gruppen `professors`, `staff`, `dekanat`)
 
 ## Projektstruktur
@@ -69,8 +69,23 @@ Die Standardwerte in `application.properties` passen zur Entwicklungsumgebung. S
 | `SPRING_SECURITY_OAUTH2_RESOURCESERVER_JWT_ISSUER_URI` | `http://localhost:8080/realms/hse` |
 | `SPRING_MAIL_HOST` | `localhost` |
 | `SPRING_MAIL_PORT` | `1025` |
+| `APP_MAIL_FROM` | `noreply@provacasy.test` |
+| `APP_FRONTEND_URL` | Erste URL aus `APP_CORS_ALLOWED_ORIGINS`, lokal `http://localhost:5173` |
 
 Das Datenbankschema legt Flyway beim Start an (`ddl-auto=validate`).
+
+## Mailversand mit MailHog prüfen
+
+1. Im Deployment-Repository `docker compose -f docker-compose.dev.yml up -d` ausführen und das Backend wie oben beschrieben starten.
+2. Das Frontend mit `VITE_USE_MOCKS=false npm run dev` starten und über Keycloak als Professor anmelden.
+3. Eine eigene Abwesenheit anlegen. In [MailHog](http://localhost:8025) die Nachricht „ProVaCaSy – Abwesenheit eingetragen“ öffnen. Empfänger, Zeitraum und Kalenderlink prüfen. Der Link enthält das Startdatum, zum Beispiel `/calendar?date=2026-12-17`.
+4. Die noch offene Abwesenheit löschen. Die Nachricht „ProVaCaSy – Abwesenheit gelöscht“ geht an dieselbe Person.
+
+Beide Nachrichten enthalten `abwesenheit.ics`. Beim Anlegen hat der Termin die Methode `REQUEST` und den Status `TENTATIVE`. Legt das Sekretariat oder Dekanat die Abwesenheit für eine andere Person an, erhält diese direkt einen bestätigten Termin (`CONFIRMED`).
+
+Die Absage (`CANCEL`) verwendet dieselbe `UID` aus der Abwesenheits-ID. Die `SEQUENCE` entspricht beim Anlegen der Datenbankversion und bei der Absage der letzten Version plus eins. Bei ganztägigen Terminen bezeichnet `DTEND` den ersten Tag nach der Abwesenheit.
+
+Das Backend versendet die Mail erst nach dem Datenbank-Commit. Bei einem Rollback entfällt der Versand. Bei SMTP-Fehlern bleibt die Änderung gespeichert. Das Backend protokolliert den Fehler und wiederholt den Versand nicht automatisch.
 
 ## Tests
 
@@ -87,6 +102,12 @@ Die Testpakete lassen sich einzeln ausführen.
 ```
 
 Die Integrationstests benötigen Docker für die PostgreSQL-Testcontainer und für den Anwendungskontext eine konfigurierte PostgreSQL-Datenbank.
+
+Die Mailtests in `AbsenceIntegrationTest` verwenden einen simulierten Mailversand und benötigen kein laufendes MailHog.
+
+```bash
+./mvnw test -Dtest=AbsenceIntegrationTest
+```
 
 ## Lizenz
 

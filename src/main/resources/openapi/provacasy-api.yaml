@@ -361,10 +361,17 @@ paths:
       responses:
         '200':
           description: Export file in the selected format
+          headers:
+            Content-Disposition:
+              description: Suggested download filename
+              schema:
+                type: string
+              example: attachment; filename="statistics-2026.csv"
           content:
             text/csv:
               schema:
                 type: string
+                format: binary
             application/pdf:
               schema:
                 type: string

@@ -4,6 +4,7 @@ import java.time.LocalDate;
 import java.util.List;
 
 import org.junit.jupiter.api.Test;
+import org.springframework.context.ApplicationEventPublisher;
 
 
 import static org.junit.jupiter.api.Assertions.*;
@@ -31,7 +32,7 @@ class AbsenceServiceTest {
             mock(UserService.class);
 
     private final AbsenceService service =
-            new AbsenceService(repository, mapper, userService);
+            new AbsenceService(repository, mapper, userService, mock(ApplicationEventPublisher.class));
 
     private final LocalDate from = LocalDate.of(2026, 12, 1);
     private final LocalDate to = LocalDate.of(2026, 12, 31);

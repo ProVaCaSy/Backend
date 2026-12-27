@@ -4,6 +4,7 @@ import java.time.LocalDate;
 import java.util.List;
 import java.util.UUID;
 
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationToken;
 import org.springframework.stereotype.Service;
@@ -25,14 +26,17 @@ public class AbsenceService {
     private final AbsenceRepository absenceRepository;
     private final AbsenceMapper absenceMapper;
     private final UserService userService;
+    private final ApplicationEventPublisher events;
 
     public AbsenceService(
             AbsenceRepository absenceRepository,
             AbsenceMapper absenceMapper,
-            UserService userService) {
+            UserService userService,
+            ApplicationEventPublisher events) {
         this.absenceRepository = absenceRepository;
         this.absenceMapper = absenceMapper;
         this.userService = userService;
+        this.events = events;
     }
 
     @Transactional(readOnly = true)
@@ -114,6 +118,7 @@ public class AbsenceService {
         Absence savedAbsence =
                 absenceRepository.saveAndFlush(absence);
 
+        events.publishEvent(AbsenceMail.created(savedAbsence));
         return absenceMapper.toDto(savedAbsence);
     }
 

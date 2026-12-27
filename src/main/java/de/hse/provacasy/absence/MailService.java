@@ -10,6 +10,7 @@ import org.springframework.mail.MailException;
 import org.springframework.mail.SimpleMailMessage;
 import org.springframework.mail.javamail.JavaMailSender;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.event.TransactionalEventListener;
 
 @Service
 public class MailService {
@@ -32,6 +33,16 @@ public class MailService {
         this.from = from;
         this.calendarUrl = frontendUrl.split(",", 2)[0]
                 .strip().replaceFirst("/$", "") + "/calendar?date=";
+    }
+
+    @TransactionalEventListener
+    public void handleAbsenceMail(AbsenceMail mail) {
+        sendAbsenceCreated(
+                mail.recipient(),
+                mail.startDate(),
+                mail.endDate(),
+                mail.status()
+        );
     }
 
     public void sendAbsenceCreated(

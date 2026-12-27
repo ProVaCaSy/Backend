@@ -6,6 +6,7 @@ import java.util.Optional;
 import java.util.UUID;
 
 import org.junit.jupiter.api.Test;
+import org.springframework.context.ApplicationEventPublisher;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.junit.jupiter.params.provider.CsvSource;
@@ -41,7 +42,7 @@ class AbsenceDeleteServiceTest {
             mock(UserService.class);
 
     private final AbsenceService service =
-            new AbsenceService(repository, mapper, userService);
+            new AbsenceService(repository, mapper, userService, mock(ApplicationEventPublisher.class));
 
     private static final Long ABSENCE_ID = 42L;
 

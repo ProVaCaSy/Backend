@@ -43,7 +43,7 @@ public class MailService {
             helper.setFrom(from);
             helper.setTo(new InternetAddress(mail.recipient(), true));
             helper.setSubject("ProVaCaSy – Abwesenheit " + (mail.cancelled() ? "gelöscht" : "eingetragen"));
-            helper.setText("Ihre Abwesenheit vom %s bis %s %s\n\nZum Kalender: %s%s\n"
+            helper.setText("Ihre Abwesenheit vom %s bis %s %s%n%nZum Kalender: %s%s%n"
                     .formatted(DATE.format(mail.startDate()), DATE.format(mail.endDate()), description(mail),
                             calendarUrl, mail.startDate()));
 

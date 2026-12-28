@@ -42,8 +42,11 @@ class StatisticsCsvWriterTest {
 
     @Test
     void writesHeaderAndRow() {
-        assertEquals("\uFEFFNachname;Vorname;Anspruch;Genommen;Rest;Überplant\r\n"
-                + "\"Müller\";\"Anna\";30;12;18;nein\r\n", write(user("Müller", "Anna", 12)));
+        String expected = """
+                \uFEFFNachname;Vorname;Anspruch;Genommen;Rest;Überplant\r
+                "Müller";"Anna";30;12;18;nein\r
+                """;
+        assertEquals(expected, write(user("Müller", "Anna", 12)));
     }
 
     @Test

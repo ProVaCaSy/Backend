@@ -1,7 +1,16 @@
 package de.hse.provacasy.integration.absence;
 
+import java.nio.charset.StandardCharsets;
 import java.time.LocalDate;
 import java.util.UUID;
+
+import jakarta.mail.Multipart;
+import jakarta.mail.internet.MimeMessage;
+import org.mockito.ArgumentCaptor;
+import org.springframework.mail.MailSendException;
+import org.springframework.mail.javamail.JavaMailSenderImpl;
+import org.springframework.test.context.transaction.TestTransaction;
+import org.springframework.transaction.annotation.Transactional;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -22,6 +31,7 @@ import org.testcontainers.junit.jupiter.Testcontainers;
 import org.testcontainers.postgresql.PostgreSQLContainer;
 
 import static org.junit.jupiter.api.Assertions.*;
+import static org.mockito.Mockito.*;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.jwt;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
@@ -30,7 +40,7 @@ import de.hse.provacasy.absence.Absence;
 import de.hse.provacasy.absence.AbsenceRepository;
 import de.hse.provacasy.absence.AbsenceStatus;
 
-@SpringBootTest
+@SpringBootTest(properties = "app.frontend-url=https://app.example.org")
 @AutoConfigureMockMvc
 @Testcontainers
 class AbsenceIntegrationTest {
@@ -49,11 +59,15 @@ class AbsenceIntegrationTest {
     @MockitoBean
     private JwtDecoder jwtDecoder;
 
+    @MockitoBean
+    private JavaMailSenderImpl mailSender;
+
     private final UUID professorId = UUID.randomUUID();
 
     @BeforeEach
     void setUp() {
 
+        when(mailSender.createMimeMessage()).thenAnswer(call -> new JavaMailSenderImpl().createMimeMessage());
         // Clean the isolated test database
         absenceRepository.deleteAll();
     }
@@ -133,6 +147,13 @@ class AbsenceIntegrationTest {
 
         assertFalse(absenceRepository.existsById(absenceId));
 
+        var messages = ArgumentCaptor.forClass(MimeMessage.class);
+        verify(mailSender, times(2)).send(messages.capture());
+        var createdMail = messages.getAllValues().getFirst();
+        var deletedMail = messages.getAllValues().getLast();
+        assertNotification(createdMail, "noch nicht genehmigt", absenceId, "REQUEST", 0, "20261205");
+        assertNotification(deletedMail, "gelöscht", absenceId, "CANCEL", 2, "20261208");
+
         // 5. Verify calendar is empty
         mockMvc.perform(get("/api/absences")
                 .param("from", "2026-12-01")
@@ -140,6 +161,57 @@ class AbsenceIntegrationTest {
                 .with(professor(professorId)))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.length()").value(0));
+    }
+
+    @Test
+    void secretariatEntryNotifiesAffectedProfessor() throws Exception {
+        createAbsence("2026-11-01", "2026-11-02");
+        clearInvocations(mailSender);
+        var secretary = jwt().jwt(token -> token.subject(UUID.randomUUID().toString())
+                .claim("given_name", "Anna").claim("family_name", "Beispiel")
+                .claim("email", UUID.randomUUID() + "@example.com"))
+                .authorities(new SimpleGrantedAuthority("ROLE_SECRETARIAT"));
+        mockMvc.perform(post("/api/absences").with(secretary)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("""
+                        {"user_id":"%s","start_date":"2026-12-01","end_date":"2026-12-04","title":"Vacation"}
+                        """.formatted(professorId)))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.status").value("APPROVED"));
+
+        var message = ArgumentCaptor.forClass(MimeMessage.class);
+        verify(mailSender).send(message.capture());
+        var mail = message.getValue();
+        mail.saveChanges();
+        assertEquals(1, mail.getAllRecipients().length);
+        assertEquals(professorId + "@example.com", mail.getAllRecipients()[0].toString());
+        var parts = (Multipart) mail.getContent();
+        assertTrue(parts.getBodyPart(0).getContent().toString().contains("eingetragen und genehmigt"));
+        assertTrue(calendarText(parts).lines().anyMatch("STATUS:CONFIRMED"::equals));
+    }
+
+    @Test
+    @Transactional
+    void rollbackDoesNotSendMail() throws Exception {
+        Long id = createAbsence("2026-12-01", "2026-12-04");
+        verify(mailSender, never()).send(any(MimeMessage.class));
+
+        TestTransaction.flagForRollback();
+        TestTransaction.end();
+
+        assertFalse(absenceRepository.existsById(id));
+        verify(mailSender, never()).send(any(MimeMessage.class));
+    }
+
+    @Test
+    void smtpFailureKeepsCommittedAbsence() throws Exception {
+        doThrow(new MailSendException("SMTP unavailable"))
+                .when(mailSender).send(any(MimeMessage.class));
+
+        Long id = createAbsence("2026-12-01", "2026-12-04");
+
+        verify(mailSender).send(any(MimeMessage.class));
+        assertTrue(absenceRepository.existsById(id));
     }
 
     @Test
@@ -157,6 +229,7 @@ class AbsenceIntegrationTest {
                 .andExpect(jsonPath("$.status").value(409));
 
         assertEquals(1L, absenceRepository.count());
+        verify(mailSender).send(any(MimeMessage.class));
     }
 
     @Test
@@ -208,6 +281,35 @@ class AbsenceIntegrationTest {
                 .andExpect(status().isForbidden());
 
         assertTrue(absenceRepository.existsById(absenceId));
+        verify(mailSender).send(any(MimeMessage.class));
+    }
+
+    private void assertNotification(MimeMessage message, String status, Long id, String method,
+                                    int sequence, String exclusiveEnd) throws Exception {
+        message.saveChanges();
+        assertEquals(1, message.getAllRecipients().length);
+        assertEquals(professorId + "@example.com", message.getAllRecipients()[0].toString());
+        var parts = (Multipart) message.getContent();
+        String body = (String) parts.getBodyPart(0).getContent();
+        assertTrue(body.contains(status));
+        assertTrue(body.contains("https://app.example.org/calendar?date=2026-12-01"));
+        var lines = calendarText(parts).lines().toList();
+        assertTrue(lines.contains("UID:absence-" + id + "@provacasy"));
+        assertTrue(lines.contains("METHOD:" + method));
+        assertTrue(lines.contains("SEQUENCE:" + sequence));
+        assertTrue(lines.contains("DTSTART;VALUE=DATE:20261201"));
+        assertTrue(lines.contains("DTEND;VALUE=DATE:" + exclusiveEnd));
+        assertTrue(lines.contains(method.equals("CANCEL") ? "STATUS:CANCELLED" : "STATUS:TENTATIVE"));
+    }
+
+    private String calendarText(Multipart parts) throws Exception {
+        assertEquals(2, parts.getCount());
+        var attachment = parts.getBodyPart(1);
+        assertEquals("abwesenheit.ics", attachment.getFileName());
+        assertTrue(attachment.isMimeType("text/calendar"));
+        try (var stream = attachment.getInputStream()) {
+            return new String(stream.readAllBytes(), StandardCharsets.UTF_8);
+        }
     }
 
     private Long createAbsence(

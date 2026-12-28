@@ -17,6 +17,7 @@ import java.util.Optional;
 import java.util.UUID;
 
 import org.junit.jupiter.api.Test;
+import org.springframework.context.ApplicationEventPublisher;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.EnumSource;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
@@ -41,7 +42,7 @@ class AbsenceDecisionServiceTest {
     private final AbsenceRepository repository = mock(AbsenceRepository.class);
     private final AbsenceMapper mapper = mock(AbsenceMapper.class);
     private final UserService userService = mock(UserService.class);
-    private final AbsenceService service = new AbsenceService(repository, mapper, userService);
+    private final AbsenceService service = new AbsenceService(repository, mapper, userService, mock(ApplicationEventPublisher.class));
 
     private final User dean = new User(UUID.randomUUID(), "Daniel", "Decker", "dekanat@example.com");
     private final User professor = new User(UUID.randomUUID(), "Paul", "Albrecht", "prof@example.com");
